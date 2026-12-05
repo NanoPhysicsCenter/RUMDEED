@@ -1745,6 +1745,15 @@ contains
       call Assert_Close_Vec(field_batch(:, k), field_single, trim(label))
     end do
 
+    ! The serial twin (for use inside parallel regions, audit M-5) must match
+    ! the parallel entry point up to floating-point rounding: the reduction
+    ! over particles sums in a different order.
+    do k = 1, 4
+      field_single = Calc_Field_at_serial(field_pos(:, k))
+      write(label, '(a, i0)') 'Planar serial field matches parallel at point ', k
+      call Assert_Close_Vec(field_single, Calc_Field_at(field_pos(:, k)), trim(label))
+    end do
+
     print *, 'Planar batched field test finished'
     print *, ''
   end subroutine Test_Planar_Batch_Field

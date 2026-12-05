@@ -1607,20 +1607,47 @@ contains
   ! Returns the electric field in V/m
   function Calc_Field_at(pos_xyz, org_pos, is_surface)
     ! ------------------------------------------------------------------------
-    ! WARNING (audit M-5): this function contains a !$OMP PARALLEL DO and is
-    ! therefore NOT safe to call from inside another parallel region (e.g. a
-    ! Metropolis-Hastings loop that is itself parallelised). With nested
-    ! parallelism disabled (the default) the inner region silently runs on one
-    ! thread -- correct but slower than it looks -- and if a user enables
-    ! OMP_NESTED=true / OMP_MAX_ACTIVE_LEVELS=2 the teams multiply and the
-    ! run slows down dramatically. Callers inside a parallel context must use
-    ! a serial helper or restructure the loop. See the audit notes in
-    ! issues_qwen_291126.md (M-5).
+    ! Electric field at one point (external field + Coulomb sum over all
+    ! particles + image charges), with the particle sum parallelised over an
+    ! OpenMP team.
+    !
+    ! Do NOT call this from inside another parallel region: with nested
+    ! parallelism disabled (the default) the inner team would silently run on
+    ! one thread, and with OMP_NESTED=true / OMP_MAX_ACTIVE_LEVELS=2 the teams
+    ! multiply. Callers inside a parallel context must use the serial twin
+    ! Calc_Field_at_serial instead (audit M-5).
     ! ------------------------------------------------------------------------
     double precision, dimension(1:3)                       :: Calc_Field_at
     double precision, dimension(1:3), intent(in)           :: pos_xyz
     double precision, dimension(1:3), intent(in), optional :: org_pos
     logical, intent(in), optional                          :: is_surface
+
+    Calc_Field_at = Calc_Field_at_impl(pos_xyz, org_pos, is_surface, .true.)
+
+  end function Calc_Field_at
+
+  !-----------------------------------------------------------------------------
+  ! Serial twin of Calc_Field_at for use INSIDE parallel regions (audit M-5).
+  ! The particle sum runs on the calling thread, so no nested OpenMP team is
+  ! created: correct under any OMP_NESTED setting and without the per-call
+  ! team-creation overhead that a nested region would pay anyway.
+
+  function Calc_Field_at_serial(pos_xyz, org_pos, is_surface)
+    double precision, dimension(1:3)                       :: Calc_Field_at_serial
+    double precision, dimension(1:3), intent(in)           :: pos_xyz
+    double precision, dimension(1:3), intent(in), optional :: org_pos
+    logical, intent(in), optional                          :: is_surface
+
+    Calc_Field_at_serial = Calc_Field_at_impl(pos_xyz, org_pos, is_surface, .false.)
+
+  end function Calc_Field_at_serial
+
+  function Calc_Field_at_impl(pos_xyz, org_pos, is_surface, use_omp)
+    double precision, dimension(1:3)                       :: Calc_Field_at_impl
+    double precision, dimension(1:3), intent(in)           :: pos_xyz
+    double precision, dimension(1:3), intent(in), optional :: org_pos
+    logical, intent(in), optional                          :: is_surface
+    logical, intent(in)                                    :: use_omp
 
     double precision, dimension(1:3) :: force_c, force_tot, force_ic
     double precision, dimension(1:3) :: pos_1, pos_2, diff
@@ -1633,7 +1660,7 @@ contains
     ! the pointer lists; org_pos / is_surface only matter for the tip
     ! geometries, which do not use two_time_step.
     if (two_time_step .eqv. .true.) then
-      Calc_Field_at = Calc_Field_at_tts(pos_xyz)
+      Calc_Field_at_impl = Calc_Field_at_tts_impl(pos_xyz, use_omp)
       return
     end if
 
@@ -1644,9 +1671,11 @@ contains
     force_tot = ptr_field_E(pos_1, org_pos, is_surface)
     !print *, force_tot
 
+    ! if(use_omp) disables the team for the serial entry points, so the loop
+    ! below runs on the calling thread instead of nesting a region.
     !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(j, pos_2, diff, r, inv_r3, force_c, force_ic, q_2, pre_fac_c) &
     !$OMP& SHARED(nrPart, particles_cur_pos, particles_charge, particles_species, ptr_Image_Charge_effect, pos_1, box_dim) &
-    !$OMP& REDUCTION(+:force_tot)
+    !$OMP& REDUCTION(+:force_tot) if(use_omp)
     do j = 1, nrPart
       if (particles_species(j) == species_atom) cycle
 
@@ -1677,16 +1706,36 @@ contains
     end do
     !$OMP END PARALLEL DO
 
-    Calc_Field_at = force_tot
+    Calc_Field_at_impl = force_tot
 
-  end function Calc_Field_at
+  end function Calc_Field_at_impl
+
+  !-----------------------------------------------------------------------------
+  ! Serial twin of Calc_Field_at_tts for use inside parallel regions
+  ! (audit M-5), same arrangement as Calc_Field_at_serial.
+
+  function Calc_Field_at_tts_serial(pos)
+    double precision, dimension(1:3)             :: Calc_Field_at_tts_serial
+    double precision, dimension(1:3), intent(in) :: pos
+
+    Calc_Field_at_tts_serial = Calc_Field_at_tts_impl(pos, .false.)
+
+  end function Calc_Field_at_tts_serial
 
   function Calc_Field_at_tts(pos)
-    ! WARNING (audit M-5): same as Calc_Field_at -- contains a
-    ! !$OMP PARALLEL DO and must not be called from inside another parallel
-    ! region (see the warning at Calc_Field_at).
+    ! Parallel entry point; see the note at Calc_Field_at. Callers inside a
+    ! parallel region must use Calc_Field_at_tts_serial.
     double precision, dimension(1:3)             :: Calc_Field_at_tts
     double precision, dimension(1:3), intent(in) :: pos
+
+    Calc_Field_at_tts = Calc_Field_at_tts_impl(pos, .true.)
+
+  end function Calc_Field_at_tts
+
+  function Calc_Field_at_tts_impl(pos, use_omp)
+    double precision, dimension(1:3)             :: Calc_Field_at_tts_impl
+    double precision, dimension(1:3), intent(in) :: pos
+    logical, intent(in)                          :: use_omp
 
     double precision, dimension(1:3) :: force_c, force_tot, force_ic
     double precision, dimension(1:3) :: pos_1, pos_2, diff
@@ -1705,7 +1754,7 @@ contains
     !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(k, j, pos_2, diff, r, inv_r3, force_c, force_ic, q_2, pre_fac_c) &
     !$OMP& SHARED(nrElec, particles_elec_pointer, particles_cur_pos, ptr_Image_Charge_effect, pos_1, box_dim) &
     !$OMP& SHARED(particles_charge) &
-    !$OMP& REDUCTION(+:force_tot)
+    !$OMP& REDUCTION(+:force_tot) if(use_omp)
     do k = 1, nrElec
       j = particles_elec_pointer(k)
 
@@ -1739,7 +1788,7 @@ contains
     !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(k, j, pos_2, diff, r, inv_r3, force_c, force_ic, q_2, pre_fac_c) &
     !$OMP& SHARED(nrIon, particles_ion_pointer, particles_cur_pos, ptr_Image_Charge_effect, pos_1, box_dim) &
     !$OMP& SHARED(particles_charge) &
-    !$OMP& REDUCTION(+:force_tot)
+    !$OMP& REDUCTION(+:force_tot) if(use_omp)
     do k = 1, nrIon
       j = particles_ion_pointer(k)
 
@@ -1770,9 +1819,9 @@ contains
     end do
     !$OMP END PARALLEL DO
 
-    Calc_Field_at_tts = force_tot
+    Calc_Field_at_tts_impl = force_tot
 
-  end function Calc_Field_at_tts
+  end function Calc_Field_at_tts_impl
 
   !-----------------------------------------------------------------------------
   ! Batched version of Calc_Field_at: computes the electric field at M points
@@ -2057,11 +2106,13 @@ contains
     end if
 #endif
 
-    ! Generic fallback for any geometry: parallelize over the points.
-    ! The OpenMP region inside Calc_Field_at is nested here and runs serially.
+    ! Generic fallback for any geometry: parallelize over the points. The
+    ! per-point particle sum uses the serial twin so no OpenMP team is nested
+    ! inside this region (audit M-5) -- it used to run nested-and-serially
+    ! anyway, but paid a team creation per point.
     !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(m_i) SHARED(M, pos_in, field_out)
     do m_i = 1, M
-      field_out(:, m_i) = Calc_Field_at(pos_in(:, m_i))
+      field_out(:, m_i) = Calc_Field_at_serial(pos_in(:, m_i))
     end do
     !$OMP END PARALLEL DO
   end subroutine Calc_Field_at_Batch
