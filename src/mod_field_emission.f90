@@ -61,6 +61,14 @@ contains
 
     ! The function to do image charge effects
     ptr_Image_Charge_effect => Force_Image_charges_v2
+
+    ! Ramo E_z. This was missing, so EMISSION_MODE = 2 failed the pointer
+    ! validation in main with "ERROR ptr_E_zunit not associated" before the
+    ! first step, even though this module's own emission code never uses it:
+    ! the Ramo current in Update_Species_Velocity (mod_verlet) does, and the
+    ! validation check is global. Same association as every other emission
+    ! module (e.g. Init_Field_Emission_v2).
+    ptr_E_zunit => E_zunit_planar
   end subroutine Init_Field_Emission
 
   subroutine Clean_Up_Field_Emission()
@@ -69,6 +77,21 @@ contains
 
   !-----------------------------------------------------------------------------
   ! This subroutine gets called from main when the emitters should emit the electrons
+  ! Local copy of the planar E_z unit vector (same as E_zunit_planar in
+  ! mod_field_emission_v2 / mod_photo_emission / mod_field_thermo_emission).
+  ! Defined locally instead of importing one of those modules because they
+  ! each also define a Do_Field_Emission that would collide with this
+  ! module's; the function is three lines anyway.
+  function E_zunit_planar(pos)
+    double precision, dimension(1:3), intent(in) :: pos ! Position to calculate the E_z unit vector at
+    double precision, dimension(1:3)             :: E_zunit_planar
+
+    ! The z-component of the electric field is always -1.0d0/d in planar geometry
+    E_zunit_planar(1:2) = 0.0d0
+    E_zunit_planar(3) = -1.0d0/d
+
+  end function E_zunit_planar
+
   subroutine Do_Field_Emission(step)
     integer, intent(in) :: step
     integer             :: i, IFAIL
