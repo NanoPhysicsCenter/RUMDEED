@@ -1909,6 +1909,7 @@ end function folded_normal_dist
   ! Read the Cross Section from a file
 subroutine Read_Cross_Section()
   integer                      :: IFAIL, ud_cross, i, n
+  character(len=256)           :: iomsg
   character (len=*), parameter :: filename_tot="N2-tot-cross.txt"
   character (len=*), parameter :: filename_ion="N2-ion-cross.txt"
 
@@ -1923,7 +1924,12 @@ subroutine Read_Cross_Section()
   n = 0
   do
     read(ud_cross, *, iostat=IFAIL)
-    if (IFAIL /= 0) exit
+    if (IFAIL < 0) exit ! End of file (a negative IOSTAT means EOF)
+    if (IFAIL > 0) then ! A read error mid-file, not the end
+      print '(a, a)', 'RUMDEED: ERROR reading file ', filename_tot
+      print *, IFAIL
+      stop
+    end if
     n = n + 1
   end do
 
@@ -1935,7 +1941,13 @@ subroutine Read_Cross_Section()
 
   ! Read the file into the array
   do i = 1, n
-    read(ud_cross, *) N2_tot_cross(i, 1), N2_tot_cross(i, 2)
+    read(ud_cross, *, iostat=IFAIL, iomsg=iomsg) N2_tot_cross(i, 1), N2_tot_cross(i, 2)
+    if (IFAIL /= 0) then
+      print '(a, a)', 'RUMDEED: ERROR reading file ', filename_tot
+      print *, IFAIL
+      print *, iomsg
+      stop
+    end if
   end do
 
   ! Close the file
@@ -1957,7 +1969,12 @@ subroutine Read_Cross_Section()
   n = 0
   do
     read(ud_cross, *, iostat=IFAIL)
-    if (IFAIL /= 0) exit
+    if (IFAIL < 0) exit ! End of file (a negative IOSTAT means EOF)
+    if (IFAIL > 0) then ! A read error mid-file, not the end
+      print '(a, a)', 'RUMDEED: ERROR reading file ', filename_ion
+      print *, IFAIL
+      stop
+    end if
     n = n + 1
   end do
 
@@ -1969,7 +1986,13 @@ subroutine Read_Cross_Section()
 
   ! Read the file into the array
   do i = 1, n
-    read(ud_cross, *) N2_ion_cross(i, 1), N2_ion_cross(i, 2)
+    read(ud_cross, *, iostat=IFAIL, iomsg=iomsg) N2_ion_cross(i, 1), N2_ion_cross(i, 2)
+    if (IFAIL /= 0) then
+      print '(a, a)', 'RUMDEED: ERROR reading file ', filename_ion
+      print *, IFAIL
+      print *, iomsg
+      stop
+    end if
   end do
 
   ! Close the file
