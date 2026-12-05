@@ -824,10 +824,10 @@ contains
         ! often similar in speed. The difference is small and they fluctuate a lot,
         ! with no clear winner.
         !
-        ! We add a small number (length_scale**2) to the results to
-        ! guard against r = 0 (division by zero) when calculating 1/r**3
+        ! Plummer softening: length_scale**2 (eps**2, a length squared, so the
+        ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
         !
-        r = sqrt( sum(diff**2) ) + length_scale**2
+        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
         !r = sqrt( dot_product(diff, diff) ) + length_scale**2
         !r = NORM2(diff) + length_scale**2
 
@@ -945,14 +945,14 @@ contains
         pre_fac_c = qd_1 * q_2 ! q_1*q_2 / (4*pi*epsilon)
 
         ! Coulomb force, F = pre_fac_c * (r_1 - r_2) / |r_1 - r_2|^3.
-        ! We add length_scale**2 to r to guard against r = 0 (division by
-        ! zero), exactly like the generic loop.
+        ! Plummer softening (eps = length_scale) bounds 1/r**3 as the
+        ! separation goes to zero, exactly like the generic loop.
         diff_x = x_1 - x_2
         diff_y = y_1 - y_2
         diff_z = z_1 - z_2
         dxy2 = diff_x**2 + diff_y**2 ! The x/y offsets are the same for all image charge partners
 
-        r = sqrt( dxy2 + diff_z**2 ) + length_scale**2
+        r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
         inv_r3 = 1.0d0 / (r*r*r)
         fc_x = (pre_fac_c*inv_r3)*diff_x
         fc_y = (pre_fac_c*inv_r3)*diff_y
@@ -1087,10 +1087,10 @@ contains
         pre_fac_c = qd_1 * q_2 ! q_1*q_2 / (4*pi*epsilon)
 
         ! Calculate the distance between the two particles.
-        ! We add a small number (length_scale**2) to the result to
-        ! guard against r = 0 (division by zero) when calculating 1/r**3.
+        ! Plummer softening: length_scale**2 (eps**2, a length squared, so the
+        ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
         diff = pos_1 - pos_2
-        r = sqrt( sum(diff**2) ) + length_scale**2
+        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
 
         ! Calculate the Coulomb force
         ! F = (r_1 - r_2) / |r_1 - r_2|^3
@@ -1128,7 +1128,7 @@ contains
 
         ! Calculate the distance between the two particles
         diff = pos_1 - pos_2
-        r = sqrt( sum(diff**2) ) + length_scale**2
+        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
 
         ! Calculate the Coulomb force
         inv_r3 = 1.0d0 / (r*r*r)
@@ -1259,10 +1259,10 @@ contains
         pre_fac_c = qd_1 * q_2 ! q_1*q_2 / (4*pi*epsilon)
 
         ! Calculate the distance between the two particles.
-        ! We add a small number (length_scale**2) to the result to
-        ! guard against r = 0 (division by zero) when calculating 1/r**3.
+        ! Plummer softening: length_scale**2 (eps**2, a length squared, so the
+        ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
         diff = pos_1 - pos_2
-        r = sqrt( sum(diff**2) ) + length_scale**2
+        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
 
         ! Calculate the Coulomb force
         inv_r3 = 1.0d0 / (r*r*r)
@@ -1434,14 +1434,14 @@ contains
         pre_fac_c = qd_1 * q_2 ! q_1*q_2 / (4*pi*epsilon)
 
         ! Coulomb force, F = pre_fac_c * (r_1 - r_2) / |r_1 - r_2|^3.
-        ! As in the OpenMP version we add length_scale**2 to r to guard
-        ! against division by zero.
+        ! As in the OpenMP version, Plummer softening (eps = length_scale)
+        ! bounds 1/r**3 as the separation goes to zero.
         diff_x = x_1 - x_2
         diff_y = y_1 - y_2
         diff_z = z_1 - z_2
         dxy2 = diff_x**2 + diff_y**2 ! The x/y offsets are the same for all image charge partners
 
-        r = sqrt( dxy2 + diff_z**2 ) + length_scale**2
+        r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
         inv_r3 = 1.0d0 / (r*r*r)
         a_x = a_x + pre_fac_c*inv_r3*diff_x
         a_y = a_y + pre_fac_c*inv_r3*diff_y
@@ -1514,7 +1514,7 @@ contains
         diff_y = y_1 - y_2
         diff_z = z_1 - z_2
 
-        r = sqrt( diff_x**2 + diff_y**2 + diff_z**2 ) + length_scale**2
+        r = sqrt( diff_x**2 + diff_y**2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
         inv_r3 = 1.0d0 / (r*r*r)
         a_x = a_x + pre_fac_c*inv_r3*diff_x
         a_y = a_y + pre_fac_c*inv_r3*diff_y
@@ -1606,6 +1606,17 @@ contains
   ! Find field in a point
   ! Returns the electric field in V/m
   function Calc_Field_at(pos_xyz, org_pos, is_surface)
+    ! ------------------------------------------------------------------------
+    ! WARNING (audit M-5): this function contains a !$OMP PARALLEL DO and is
+    ! therefore NOT safe to call from inside another parallel region (e.g. a
+    ! Metropolis-Hastings loop that is itself parallelised). With nested
+    ! parallelism disabled (the default) the inner region silently runs on one
+    ! thread -- correct but slower than it looks -- and if a user enables
+    ! OMP_NESTED=true / OMP_MAX_ACTIVE_LEVELS=2 the teams multiply and the
+    ! run slows down dramatically. Callers inside a parallel context must use
+    ! a serial helper or restructure the loop. See the audit notes in
+    ! issues_qwen_291126.md (M-5).
+    ! ------------------------------------------------------------------------
     double precision, dimension(1:3)                       :: Calc_Field_at
     double precision, dimension(1:3), intent(in)           :: pos_xyz
     double precision, dimension(1:3), intent(in), optional :: org_pos
@@ -1647,7 +1658,7 @@ contains
 
       ! Calculate the distance between the two particles
       diff = pos_1 - pos_2
-      r = sqrt( sum(diff**2) ) + length_scale**2
+      r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
       !r = sqrt( dot_product(diff, diff) ) + length_scale**2
       !r = NORM2(diff) + length_scale**2 ! distance + guard against r = 0 (division by zero)
 
@@ -1671,6 +1682,9 @@ contains
   end function Calc_Field_at
 
   function Calc_Field_at_tts(pos)
+    ! WARNING (audit M-5): same as Calc_Field_at -- contains a
+    ! !$OMP PARALLEL DO and must not be called from inside another parallel
+    ! region (see the warning at Calc_Field_at).
     double precision, dimension(1:3)             :: Calc_Field_at_tts
     double precision, dimension(1:3), intent(in) :: pos
 
@@ -1702,10 +1716,10 @@ contains
       pre_fac_c = q_2 * div_fac_c ! q_2 / (4*pi*epsilon)
 
       ! Calculate the distance between the two particles.
-      ! We add a small number (length_scale**2) to the result to
-      ! guard against r = 0 (division by zero) when calculating 1/r**3.
+      ! Plummer softening: length_scale**2 (eps**2, a length squared, so the
+      ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
       diff = pos_1 - pos_2
-      r = sqrt( sum(diff**2) ) + length_scale**2
+      r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
 
       ! Calculate the Coulomb force
       ! F = (r_1 - r_2) / |r_1 - r_2|^3
@@ -1736,10 +1750,10 @@ contains
       pre_fac_c = q_2 * div_fac_c ! q_2 / (4*pi*epsilon)
 
       ! Calculate the distance between the two particles.
-      ! We add a small number (length_scale**2) to the result to
-      ! guard against r = 0 (division by zero) when calculating 1/r**3.
+      ! Plummer softening: length_scale**2 (eps**2, a length squared, so the
+      ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
       diff = pos_1 - pos_2
-      r = sqrt( sum(diff**2) ) + length_scale**2
+      r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
 
       ! Calculate the Coulomb force
       ! F = (r_1 - r_2) / |r_1 - r_2|^3
@@ -1914,7 +1928,7 @@ contains
           diff_z = z_1 - z_2
           dxy2 = diff_x**2 + diff_y**2 ! Same for all image charge partners
 
-          r = sqrt( dxy2 + diff_z**2 ) + length_scale**2
+          r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
           inv_r3 = 1.0d0 / (r*r*r)
           f_x = f_x + pre_fac_c*inv_r3*diff_x
           f_y = f_y + pre_fac_c*inv_r3*diff_y
@@ -2002,7 +2016,7 @@ contains
           diff_y = y_1 - y_2
           diff_z = z_1 - z_2
 
-          r = sqrt( diff_x**2 + diff_y**2 + diff_z**2 ) + length_scale**2
+          r = sqrt( diff_x**2 + diff_y**2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
           inv_r3 = 1.0d0 / (r*r*r)
           f_x = f_x + pre_fac_c*inv_r3*diff_x
           f_y = f_y + pre_fac_c*inv_r3*diff_y
@@ -2082,7 +2096,7 @@ contains
       pos_ic(3) = -1.0d0*pos_2(3) ! Change z
 
       diff = pos_1 - pos_ic
-      r = sqrt( sum(diff**2) ) + length_scale**2
+      r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
       inv_r3 = 1.0d0 / (r*r*r)
       Force_Image_charges_v2 = (-1.0d0)*diff*inv_r3 ! -1.0d0 because of the opposite charge
 
@@ -2091,14 +2105,14 @@ contains
         ! Plus n
         pos_ic(3) = 2.0d0*n*d - pos_2(3) ! Change z
         diff = pos_1 - pos_ic
-        r = sqrt( sum(diff**2) ) + length_scale**2
+        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
         inv_r3 = 1.0d0 / (r*r*r)
         Force_Image_charges_v2 = Force_Image_charges_v2 + (-1.0d0)*diff*inv_r3 ! -1.0d0 because of the opposite charge
 
         ! Negative n
         pos_ic(3) = -2.0d0*n*d - pos_2(3) ! Change z
         diff = pos_1 - pos_ic
-        r = sqrt( sum(diff**2) ) + length_scale**2
+        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
         inv_r3 = 1.0d0 / (r*r*r)
         Force_Image_charges_v2 = Force_Image_charges_v2 + (-1.0d0)*diff*inv_r3 ! -1.0d0 because of the opposite charge
 
@@ -2106,14 +2120,14 @@ contains
         ! Plus n
         pos_ic(3) = 2.0d0*n*d + pos_2(3) ! Change z
         diff = pos_1 - pos_ic
-        r = sqrt( sum(diff**2) ) + length_scale**2
+        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
         inv_r3 = 1.0d0 / (r*r*r)
         Force_Image_charges_v2 = Force_Image_charges_v2 + (+1.0d0)*diff*inv_r3 ! +1.0d0 because of the same charge
 
         ! Negative n
         pos_ic(3) = -2.0d0*n*d + pos_2(3) ! Change z
         diff = pos_1 - pos_ic
-        r = sqrt( sum(diff**2) ) + length_scale**2
+        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
         inv_r3 = 1.0d0 / (r*r*r)
         Force_Image_charges_v2 = Force_Image_charges_v2 + (+1.0d0)*diff*inv_r3 ! +1.0d0 because of the same charge
       end do
