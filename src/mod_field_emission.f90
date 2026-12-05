@@ -144,9 +144,10 @@ contains
         par_pos(2) = (j - 0.5d0)*len_y + emitters_pos(2, emit)
         par_pos(3) = 0.0d0
 
-        ! Calculate the field in the midpoint of each section
+        ! Calculate the field in the midpoint of each section. Serial twin:
+        ! this runs inside the parallel do below, so no nested team (M-5).
         par_pos(3) = 0.0d0 * length_scale !Check in plane
-        field = Calc_Field_at(par_pos)
+        field = Calc_Field_at_serial(par_pos)
 
         F = field(3) ! Take the z-value of the field
 
@@ -193,8 +194,9 @@ contains
     do s = 1, n_r
 
       par_pos(1:2) = Metro_algo_rec(30, emit)
+      ! Serial twin: inside the parallel do below, no nested team (M-5).
       par_pos(3) = 0.0d0 * length_scale !Check in plane
-      field = Calc_Field_at(par_pos)
+      field = Calc_Field_at_serial(par_pos)
 
       F = field(3)
 
