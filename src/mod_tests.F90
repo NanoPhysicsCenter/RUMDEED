@@ -1037,7 +1037,7 @@ contains
         pre_fac_c = particles_charge(i) * particles_charge(j) * div_fac_c
 
         diff = pos_1 - pos_2
-        r_dis = sqrt( sum(diff**2) ) + length_scale**2
+        r_dis = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, as in the pair loop
         inv_r3 = 1.0d0 / (r_dis*r_dis*r_dis)
         force_c = (pre_fac_c*inv_r3) * diff
 
@@ -1636,7 +1636,7 @@ contains
           ! electron->ion Coulomb force, evaluated at the post-step
           ! positions like the pair loop in Update_Elec_Acceleration does ...
           diff = particles_cur_pos(:, idx_e) - particles_cur_pos(:, idx_i)
-          r = sqrt( sum(diff**2) ) + length_scale**2
+          r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, as in the pair loop
           inv_r3 = 1.0d0 / (r*r*r)
           pre_fac_c = particles_charge(idx_e) * div_fac_c * particles_charge(idx_i)
           force_c = (pre_fac_c*inv_r3) * diff ! Force on the electron; the ion gets -force_c
