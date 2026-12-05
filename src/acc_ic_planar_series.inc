@@ -19,7 +19,7 @@
 ! n = 0: Opposite charge partner below the bottom plane
 z_ic = -1.0d0*z_b
 diff_z = z_a - z_ic
-r = sqrt( dxy2 + diff_z**2 ) + length_scale**2
+r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
 inv_r3 = 1.0d0 / (r*r*r)
 ic_x = -diff_x*inv_r3
 ic_y = -diff_y*inv_r3
@@ -30,7 +30,7 @@ do n = 1, Nic
   ! Opposite charge partners, plus and minus n
   z_ic = 2.0d0*n*d_loc - z_b
   diff_z = z_a - z_ic
-  r = sqrt( dxy2 + diff_z**2 ) + length_scale**2
+  r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
   inv_r3 = 1.0d0 / (r*r*r)
   ic_x = ic_x - diff_x*inv_r3
   ic_y = ic_y - diff_y*inv_r3
@@ -38,7 +38,7 @@ do n = 1, Nic
 
   z_ic = -2.0d0*n*d_loc - z_b
   diff_z = z_a - z_ic
-  r = sqrt( dxy2 + diff_z**2 ) + length_scale**2
+  r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
   inv_r3 = 1.0d0 / (r*r*r)
   ic_x = ic_x - diff_x*inv_r3
   ic_y = ic_y - diff_y*inv_r3
@@ -47,7 +47,7 @@ do n = 1, Nic
   ! Same charge partners, plus and minus n
   z_ic = 2.0d0*n*d_loc + z_b
   diff_z = z_a - z_ic
-  r = sqrt( dxy2 + diff_z**2 ) + length_scale**2
+  r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
   inv_r3 = 1.0d0 / (r*r*r)
   ic_x = ic_x + diff_x*inv_r3
   ic_y = ic_y + diff_y*inv_r3
@@ -55,7 +55,7 @@ do n = 1, Nic
 
   z_ic = -2.0d0*n*d_loc + z_b
   diff_z = z_a - z_ic
-  r = sqrt( dxy2 + diff_z**2 ) + length_scale**2
+  r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
   inv_r3 = 1.0d0 / (r*r*r)
   ic_x = ic_x + diff_x*inv_r3
   ic_y = ic_y + diff_y*inv_r3
