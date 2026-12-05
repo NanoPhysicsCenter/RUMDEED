@@ -115,6 +115,7 @@ module mod_global
   integer, parameter :: remove_bot     = 2
   integer, parameter :: remove_recom   = 3
   integer, parameter :: remove_ion     = 4
+  integer, parameter :: remove_life    = 5
 
   ! ----------------------------------------------------------------------------
   ! Ion emission
@@ -235,6 +236,7 @@ module mod_global
   integer :: nrPart_remove_bot
   integer :: nrPart_remove_recom
   integer :: nrPart_remove_ion
+  integer :: nrPart_remove_life
 
   integer :: nrElec_remove_top
   integer :: nrElec_remove_bot
@@ -244,6 +246,7 @@ module mod_global
   integer :: nrIon_remove_top
   integer :: nrIon_remove_bot
   integer :: nrIon_remove_recom
+  integer :: nrIon_remove_life
 
   integer :: nrAtom_remove_ion
 

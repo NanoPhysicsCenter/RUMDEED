@@ -40,6 +40,14 @@ subroutine Do_Electron_Atom_Collisions(step)
   integer                           ::  IFAIL, nrCollisions=0, nrRecombinations=0, nrIonizations=0
 
   if (step >= collision_delay) then
+    ! Enforce the ion lifetime for every collision mode that can create ions
+    ! (all of modes 1-4). This used to live only inside the two discrete
+    ! recombination routines, so in modes 1 and 3 ions were never expired and
+    ! lived forever, and in modes 2 and 4 the decay was counted as particles
+    ! absorbed at the anode (remove_top). Running it here, before the mode
+    ! dispatch, masks expired ions so the routines below skip them.
+    if (collision_mode >= 1) call Remove_Expired_Ions(step)
+
   if (two_time_step .eqv. .true.) then
     call Update_Collision_Data_All_tts()
 
@@ -82,6 +90,35 @@ subroutine Do_Electron_Atom_Collisions(step)
   write(ud_coll, '(i6,tr2,i6,tr2,i6,tr2,i6)', iostat=IFAIL) &
           step, nrCollisions, nrIonizations, nrRecombinations
 end subroutine Do_Electron_Atom_Collisions
+
+! -----------------------------------------------------------------------------
+! ----------------------------- ION LIFETIME ----------------------------------
+! -----------------------------------------------------------------------------
+! Ions are created with particles_life(i) = creation step + ion_life_time, but
+! the life-time check used to live only inside the two discrete recombination
+! routines. With collision_mode = 1 (continuous ionization, no recombination)
+! or 3 (discrete ionization only) that check never ran and ions lived forever;
+! with modes 2 and 4 it ran, but counted the decay as remove_top, inflating
+! the "absorbed at the anode" bookkeeping. Do_Electron_Atom_Collisions now
+! calls this routine for every mode that can create ions, before dispatching.
+
+subroutine Remove_Expired_Ions(step)
+  integer, intent(in) :: step
+  integer             :: i
+
+  !$OMP PARALLEL DO DEFAULT(NONE) &
+  !$OMP& PRIVATE(i) &
+  !$OMP& SHARED(nrPart, particles_species, particles_mask, particles_life, step)
+  do i = 1, nrPart
+    if ((particles_species(i) == species_ion) .and. (particles_mask(i))) then
+      if (step >= particles_life(i)) then ! End of life
+        call Mark_Particles_Remove(i, remove_life)
+      end if
+    end if
+  end do
+  !$OMP END PARALLEL DO
+end subroutine Remove_Expired_Ions
+
 
 ! -----------------------------------------------------------------------------
 ! --------------------------- RECOMBINATION -----------------------------------
@@ -127,12 +164,10 @@ subroutine Do_Discrete_Recombination_ots(step,nrRecombinations)
   ! Cycle through all ions
   ion: do i = 1, nrPart
     if ((particles_species(i) /= species_ion) .or. (particles_mask(i) .eqv. .false.)) cycle ion
-    ! Remove ion if its life time is over
-    if (step >= particles_life(i)) then ! End of life
-      call Mark_Particles_Remove(i, remove_top)
-      cycle
-    end if 
-    
+    ! Ion lifetime is enforced for all collision modes by Remove_Expired_Ions,
+    ! which Do_Electron_Atom_Collisions calls before dispatching; expired ions
+    ! are already masked out here, so no life-time check is needed in this loop.
+
     ion_cur_pos = particles_cur_pos(:,i)
 
     ! Cycle through all electrons
@@ -284,12 +319,10 @@ subroutine Do_Discrete_Recombination_tts(step,nrRecombinations)
   ion: do k = 1, nrIon
     i = particles_ion_pointer(k)
     if (particles_mask(i) .eqv. .false.) cycle ion
-    ! Remove ion if its life time is over
-    if (step >= particles_life(i)) then ! End of life
-      call Mark_Particles_Remove(i, remove_top)
-      cycle ion
-    end if 
-    
+    ! Ion lifetime is enforced for all collision modes by Remove_Expired_Ions,
+    ! which Do_Electron_Atom_Collisions calls before dispatching; expired ions
+    ! are already masked out here, so no life-time check is needed in this loop.
+
     ion_cur_pos = particles_cur_pos(:,i)
 
     ! Cycle through all electrons
