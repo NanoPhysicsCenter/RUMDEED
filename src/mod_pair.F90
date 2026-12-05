@@ -656,7 +656,12 @@ contains
     baseInv = 0; baseElec = 0; baseIon = 0; baseAtom = 0
  
  !$omp parallel default(none) shared(nrPart,particles_mask,particles_species, &
- !$omp& cntInv,cntElec,cntIon,cntAtom) private(tid,i)
+ !$omp& cntInv,cntElec,cntIon,cntAtom) private(tid,i) num_threads(nt)
+ ! The team size is pinned to nt so that the per-thread count/base arrays,
+ ! allocated with nt = omp_get_max_threads(), always match the number of
+ ! threads that actually runs. Without it the prefix-sum logic broke under
+ ! OMP_DYNAMIC=true or a reduced team, and tid > nt would have written out
+ ! of bounds of cntInv/cntElec/cntIon/cntAtom.
  
        tid = 1
        !$ tid = omp_get_thread_num() + 1   ! 1-based index for arrays
@@ -694,7 +699,9 @@ contains
  !$omp parallel default(none) shared(nrPart,particles_mask,particles_species,  &
  !$omp& particles_inverse_pointer, particles_elec_pointer, particles_ion_pointer, &
  !$omp& particles_atom_pointer, baseInv, baseElec, baseIon, baseAtom)           &
- !$omp private(tid,i,k,invMove,elecMove,ionMove,atomMove)
+ !$omp private(tid,i,k,invMove,elecMove,ionMove,atomMove) num_threads(nt)
+ ! Pinned to the same nt as pass 1: the exclusive prefix sums in base* were
+ ! computed for exactly nt chunks of the static schedule.
  
        tid       = 1
        !$ tid    = omp_get_thread_num() + 1
