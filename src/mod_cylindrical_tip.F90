@@ -261,6 +261,7 @@ subroutine Create_KD_Tree()
     character (len=*), parameter :: filename_meshdata_1V = "Cyl_mesh_data_1V.txt"
     character (len=*), parameter :: filename_imagedata = "image_charge_data.txt"
     integer                      :: IFAIL
+    character(len=256)           :: iomsg
     integer                      :: ud_meshdata, ud_meshdata_1V, ud_imagedata
     integer                      :: n_points, k
     double precision             :: max_z
@@ -277,7 +278,12 @@ subroutine Create_KD_Tree()
     n_points = 0
     do
       read(ud_meshdata, *, iostat=IFAIL)
-      if (IFAIL /= 0) exit
+      if (IFAIL < 0) exit ! End of file (a negative IOSTAT means EOF)
+      if (IFAIL > 0) then ! A read error mid-file, not the end
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata
+        print *, IFAIL
+        stop
+      end if
       n_points = n_points + 1
     end do
 
@@ -290,7 +296,13 @@ subroutine Create_KD_Tree()
 
     ! Read the file into the array and scale the coordinates from mm to m
     do k = 1, n_points
-      read(ud_meshdata, *) kd_mesh(1, k), kd_mesh(2, k), kd_mesh(3, k), kd_data(1, k), kd_data(2, k), kd_data(3, k)
+      read(ud_meshdata, *, iostat=IFAIL, iomsg=iomsg) kd_mesh(1, k), kd_mesh(2, k), kd_mesh(3, k), kd_data(1, k), kd_data(2, k), kd_data(3, k)
+      if (IFAIL /= 0) then
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata
+        print *, IFAIL
+        print *, iomsg
+        stop
+      end if
     
       ! Convert from mm to m
       kd_mesh(:, k) = kd_mesh(:, k) * 1.0d-3
@@ -325,7 +337,12 @@ subroutine Create_KD_Tree()
     n_points = 0
     do
       read(ud_meshdata_1V, *, iostat=IFAIL)
-      if (IFAIL /= 0) exit
+      if (IFAIL < 0) exit ! End of file (a negative IOSTAT means EOF)
+      if (IFAIL > 0) then ! A read error mid-file, not the end
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata_1V
+        print *, IFAIL
+        stop
+      end if
       n_points = n_points + 1
     end do
 
@@ -338,8 +355,14 @@ subroutine Create_KD_Tree()
 
     ! Read the file into the array and scale the coordinates from mm to m
     do k = 1, n_points
-      read(ud_meshdata_1V, *) kd_mesh_1V(1, k), kd_mesh_1V(2, k), kd_mesh_1V(3, k), &
+      read(ud_meshdata_1V, *, iostat=IFAIL, iomsg=iomsg) kd_mesh_1V(1, k), kd_mesh_1V(2, k), kd_mesh_1V(3, k), &
                               kd_data_1V(1, k), kd_data_1V(2, k), kd_data_1V(3, k)
+      if (IFAIL /= 0) then
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata_1V
+        print *, IFAIL
+        print *, iomsg
+        stop
+      end if
     
       ! Convert from mm to m
       kd_mesh_1V(:, k) = kd_mesh_1V(:, k) * 1.0d-3
@@ -380,7 +403,12 @@ subroutine Create_KD_Tree()
     n_points = 0
     do
       read(ud_imagedata, *, iostat=IFAIL)
-      if (IFAIL /= 0) exit
+      if (IFAIL < 0) exit ! End of file (a negative IOSTAT means EOF)
+      if (IFAIL > 0) then ! A read error mid-file, not the end
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_imagedata
+        print *, IFAIL
+        stop
+      end if
       n_points = n_points + 1
     end do
 
@@ -410,12 +438,18 @@ subroutine Create_KD_Tree()
       !print *, 'k = ', k
       ! Columns: x0, y0, z0, x1, y1, z1, Q1, x2, y2, z2, Q2, x3, y3, z3, Q3, x4, y4 z4, Q4, x5, y5, z5, Q5
       !print *, 'k = ', k
-      read(ud_imagedata, *) kd_image_elec_pos(1, k) , kd_image_elec_pos(2, k) , kd_image_elec_pos(3, k) , &
+      read(ud_imagedata, *, iostat=IFAIL, iomsg=iomsg) kd_image_elec_pos(1, k) , kd_image_elec_pos(2, k) , kd_image_elec_pos(3, k) , &
                             kd_image_one_pos(1, k)  , kd_image_one_pos(2, k)  , kd_image_one_pos(3, k)  , kd_image_one_data(k), &
                             kd_image_two_pos(1, k)  , kd_image_two_pos(2, k)  , kd_image_two_pos(3, k)  , kd_image_two_data(k), &
                             kd_image_three_pos(1, k), kd_image_three_pos(2, k), kd_image_three_pos(3, k), kd_image_three_data(k), &
                             kd_image_four_pos(1, k) , kd_image_four_pos(2, k) , kd_image_four_pos(3, k) , kd_image_four_data(k), &
                             kd_image_five_pos(1, k) , kd_image_five_pos(2, k) , kd_image_five_pos(3, k) , kd_image_five_data(k)
+      if (IFAIL /= 0) then
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_imagedata
+        print *, IFAIL
+        print *, iomsg
+        stop
+      end if
 
       !print *, 'kd_image_elec_pos(:, k) = ', kd_image_elec_pos(:, k)
       !print *, 'kd_image_one_pos(:, k) = ', kd_image_one_pos(:, k)

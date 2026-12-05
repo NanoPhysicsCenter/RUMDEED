@@ -65,7 +65,13 @@ contains
     end if
 
     ! Read the type of work function to use
-    read(unit=ud_work, FMT=*) WORK_TYPE
+    read(unit=ud_work, FMT=*, iostat=IFAIL, iomsg=iomsg) WORK_TYPE
+    if (IFAIL /= 0) then
+      print '(a)', 'RUMDEED: Failed to read file work. ABORTING'
+      print *, IFAIL
+      print *, iomsg
+      stop
+    end if
 
     SELECT CASE (WORK_TYPE)
     case (WORK_CHECKBOARD)
@@ -74,7 +80,13 @@ contains
       ptr_Work_fun => w_theta_checkerboard
 
       ! Read the size of matrix from the file
-      read(unit=ud_work, FMT=*) y_num, x_num
+      read(unit=ud_work, FMT=*, iostat=IFAIL, iomsg=iomsg) y_num, x_num
+      if (IFAIL /= 0) then
+        print '(a)', 'RUMDEED: Failed to read matrix size from file work. ABORTING'
+        print *, IFAIL
+        print *, iomsg
+        stop
+      end if
 
       ! Length of each section
       x_len = 1.0d0/x_num
@@ -85,7 +97,13 @@ contains
 
       ! Read the matrix from the file
       do i = 1, y_num
-        read(unit=ud_work, FMT=*) (w_theta_arr(i, j), j = 1, x_num)
+        read(unit=ud_work, FMT=*, iostat=IFAIL, iomsg=iomsg) (w_theta_arr(i, j), j = 1, x_num)
+        if (IFAIL /= 0) then
+          print '(a)', 'RUMDEED: Failed to read matrix row from file work. ABORTING'
+          print *, IFAIL
+          print *, iomsg
+          stop
+        end if
       end do
     case (WORK_GAUSS)
       ! Gaussian work function
@@ -97,10 +115,22 @@ contains
 
       ! Read the base work function
       ! See Gauss function for details
-      read(unit=ud_work, FMT=*) w_theta_base
+      read(unit=ud_work, FMT=*, iostat=IFAIL, iomsg=iomsg) w_theta_base
+      if (IFAIL /= 0) then
+        print '(a)', 'RUMDEED: Failed to read base work function from file work. ABORTING'
+        print *, IFAIL
+        print *, iomsg
+        stop
+      end if
 
       ! Read the number of gaussian points
-      read(unit=ud_work, FMT=*) num_gauss
+      read(unit=ud_work, FMT=*, iostat=IFAIL, iomsg=iomsg) num_gauss
+      if (IFAIL /= 0) then
+        print '(a)', 'RUMDEED: Failed to read number of gaussian points from file work. ABORTING'
+        print *, IFAIL
+        print *, iomsg
+        stop
+      end if
 
       ! Allocate the storage array's
       allocate(w_gaussians_A(1:num_gauss))
@@ -113,9 +143,15 @@ contains
       ! Each line should have
       ! A, x_c, y_c, std_x, std_y
       do i = 1, num_gauss
-        read(unit=ud_work, FMT=*) w_gaussians_A(i), &
+        read(unit=ud_work, FMT=*, iostat=IFAIL, iomsg=iomsg) w_gaussians_A(i), &
                                 & w_gaussians_x(i), w_gaussians_y(i), &
                                 & w_gaussians_std_x(i), w_gaussians_std_y(i)
+        if (IFAIL /= 0) then
+          print '(a)', 'RUMDEED: Failed to read gaussian point from file work. ABORTING'
+          print *, IFAIL
+          print *, iomsg
+          stop
+        end if
       end do
     case (WORK_CIRCLE)
       print '(a)', 'RUMDEED: Using circle work function model'
@@ -126,7 +162,13 @@ contains
       ptr_Work_fun => w_theta_voronoi
 
       ! Read the number of sites
-      read(unit=ud_work, FMT=*) num_vor_sites
+      read(unit=ud_work, FMT=*, iostat=IFAIL, iomsg=iomsg) num_vor_sites
+      if (IFAIL /= 0) then
+        print '(a)', 'RUMDEED: Failed to read number of sites from file work. ABORTING'
+        print *, IFAIL
+        print *, iomsg
+        stop
+      end if
 
       ! Allocate variables
       allocate(vor_sites_x(1:num_vor_sites))
@@ -136,7 +178,13 @@ contains
 
       ! Loop over number of sites and read in each one
       do i = 1, num_vor_sites
-        read(unit=ud_work, FMT=*) vor_sites_x(i), vor_sites_y(i), vor_w_theta(i), vor_sec(i)
+        read(unit=ud_work, FMT=*, iostat=IFAIL, iomsg=iomsg) vor_sites_x(i), vor_sites_y(i), vor_w_theta(i), vor_sec(i)
+        if (IFAIL /= 0) then
+          print '(a)', 'RUMDEED: Failed to read voronoi site from file work. ABORTING'
+          print *, IFAIL
+          print *, iomsg
+          stop
+        end if
 
         ! Coordinates in the file should be given on scale from [0, 1]
         vor_sites_x(i) = emitters_pos(1, 1) + vor_sites_x(i)*emitters_dim(1, 1)

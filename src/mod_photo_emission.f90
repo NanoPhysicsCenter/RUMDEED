@@ -70,7 +70,13 @@ contains
     end if
 
     ! Read the type of laser pulse and photon velocity model to use
-    read(unit=ud_laser, FMT=*) GAUSS_MODE, LASER_MODE, PHOTON_MODE
+    read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) GAUSS_MODE, LASER_MODE, PHOTON_MODE
+    if (IFAIL /= 0) then
+      print '(a)', 'RUMDEED: Failed to read file laser. ABORTING'
+      print *, IFAIL
+      print *, iomsg
+      stop
+    end if
 
     select case (GAUSS_MODE)
       case (GAUSS_ON)
@@ -83,17 +89,41 @@ contains
             ptr_Get_Photo_Emission_Energy => Get_Fixed_Laser_Energy
             print '(a)', 'RUMDEED: Using fixed photon energy' 
             ! Read mean and std photon energy from the file
-            read(unit=ud_laser, FMT=*) laser_energy, laser_variation
+            read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) laser_energy, laser_variation
+            if (IFAIL /= 0) then
+              print '(a)', 'RUMDEED: Failed to read photon energy from file laser. ABORTING'
+              print *, IFAIL
+              print *, iomsg
+              stop
+            end if
             ! Read Gaussian parameters from the file (mu, std and Amplitude) 
-            read(unit=ud_laser, FMT=*) Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude
+            read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude
+            if (IFAIL /= 0) then
+              print '(a)', 'RUMDEED: Failed to read Gaussian pulse parameters from file laser. ABORTING'
+              print *, IFAIL
+              print *, iomsg
+              stop
+            end if
 
           case (LASER_POISSON)
             ptr_Get_Photo_Emission_Energy => Get_Laser_Energy
             print '(a)', 'RUMDEED: Using poisson distributed photon energy'
             ! Read mean and std photon energy from the file
-            read(unit=ud_laser, FMT=*) laser_energy, laser_variation
+            read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) laser_energy, laser_variation
+            if (IFAIL /= 0) then
+              print '(a)', 'RUMDEED: Failed to read photon energy from file laser. ABORTING'
+              print *, IFAIL
+              print *, iomsg
+              stop
+            end if
             ! Read Gaussian parameters from the file (mu, std and Amplitude) 
-            read(unit=ud_laser, FMT=*) Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude
+            read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude
+            if (IFAIL /= 0) then
+              print '(a)', 'RUMDEED: Failed to read Gaussian pulse parameters from file laser. ABORTING'
+              print *, IFAIL
+              print *, iomsg
+              stop
+            end if
             ! print *, Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude, laser_energy, laser_variation
 
           case DEFAULT
@@ -113,13 +143,25 @@ contains
             ptr_Get_Photo_Emission_Energy => Get_Fixed_Laser_Energy
             print '(a)', 'RUMDEED: Using fixed laser energy'    
             ! Read mean and std photon energy from the file
-            read(unit=ud_laser, FMT=*) laser_energy, laser_variation
+            read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) laser_energy, laser_variation
+            if (IFAIL /= 0) then
+              print '(a)', 'RUMDEED: Failed to read laser energy from file laser. ABORTING'
+              print *, IFAIL
+              print *, iomsg
+              stop
+            end if
 
           case (LASER_POISSON)
             ptr_Get_Photo_Emission_Energy => Get_Laser_Energy
             print '(a)', 'RUMDEED: Using poisson distributed photon energy'
             ! Read mean and std photon energy from the file
-            read(unit=ud_laser, FMT=*) laser_energy, laser_variation
+            read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) laser_energy, laser_variation
+            if (IFAIL /= 0) then
+              print '(a)', 'RUMDEED: Failed to read laser energy from file laser. ABORTING'
+              print *, IFAIL
+              print *, iomsg
+              stop
+            end if
 
           case DEFAULT
             print '(a)', 'RUMDEED: ERROR UNKNOWN LASER MODE'
@@ -219,7 +261,13 @@ contains
       stop
     end if
 
-    read(unit=ud_spot, FMT=*) num_spots
+    read(unit=ud_spot, FMT=*, iostat=IFAIL, iomsg=iomsg) num_spots
+    if (IFAIL /= 0) then
+      print '(a)', 'RUMDEED: Failed to read number of spots from file w_spots. ABORTING'
+      print *, IFAIL
+      print *, iomsg
+      stop
+    end if
     print '(a)', 'RUMDEED: Reading spot file'
     
     !num_spots = 3
@@ -228,7 +276,13 @@ contains
     allocate(spot_radius_sq(1:num_spots))
 
     do i = 1, num_spots
-      read(unit=ud_spot, FMT=*) spot_pos(1:2, i), spot_radius_sq(i)
+      read(unit=ud_spot, FMT=*, iostat=IFAIL, iomsg=iomsg) spot_pos(1:2, i), spot_radius_sq(i)
+      if (IFAIL /= 0) then
+        print '(a)', 'RUMDEED: Failed to read spot from file w_spots. ABORTING'
+        print *, IFAIL
+        print *, iomsg
+        stop
+      end if
       spot_pos(1:2, i) = spot_pos(1:2, i) * length_scale
       spot_radius_sq(i) = (spot_radius_sq(i) * length_scale)**2
     end do
