@@ -1388,6 +1388,98 @@ contains
     call Update_Pointer_Arrays_sequential()
     call Assert_True((Count_Pointer_Mismatches() == 0), 'Pointers: sequential rebuild is a no-op')
 
+    ! --- Parallel vs sequential rebuild on a mixed population (audit M-7) ---
+    ! Update_Pointer_Arrays_parallel splits the work into per-thread chunks
+    ! whose bases come from an exclusive prefix sum; it is only correct if
+    ! the team size matches the array sizes. Compare it against the
+    ! sequential twin on a mixed elec/ion/atom population with removals
+    ! scattered across the whole index range.
+    block
+      integer, allocatable :: svElec(:), svIon(:), svAtom(:), svInv(:)
+      integer, allocatable :: parElec(:), parIon(:), parAtom(:), parInv(:)
+      integer :: nrMarked
+
+      ! Extend to a larger mixed population (three species interleaved)
+      do i = 1, 60
+        R = (/ dble(i), dble(2*i), dble(3*i) /) * length_scale
+        select case (mod(i, 3))
+          case (0)
+            call Add_Particle(R, par_vel, species_elec, 31, 1, -1)
+          case (1)
+            call Add_Particle(R, par_vel, species_ion, 31, 1, -1)
+          case default
+            call Add_Particle(R, par_vel, species_atom, 31, 1, -1)
+        end select
+      end do
+
+      ! Mark a scattered subset for removal (every third particle). Atoms
+      ! only accept remove_ion as a removal reason in Mark_Particles_Remove.
+      nrMarked = 0
+      do i = 2, nrPart, 3
+        if (particles_mask(i)) then
+          select case (particles_species(i))
+            case (species_elec)
+              call Mark_Particles_Remove(i, remove_top)
+            case (species_ion)
+              call Mark_Particles_Remove(i, remove_bot)
+            case (species_atom)
+              call Mark_Particles_Remove(i, remove_ion)
+          end select
+          nrMarked = nrMarked + 1
+        end if
+      end do
+      call Assert_True((nrMarked > 0), 'Pointers: scattered removals marked')
+
+      ! Snapshot the pre-rebuild state, run the sequential rebuild and
+      ! snapshot its result, restore the pre-rebuild state, then run the
+      ! parallel twin on the identical input and snapshot its result.
+      allocate(svElec(lbound(particles_elec_pointer, 1):ubound(particles_elec_pointer, 1)))
+      allocate(svIon(lbound(particles_ion_pointer, 1):ubound(particles_ion_pointer, 1)))
+      allocate(svAtom(lbound(particles_atom_pointer, 1):ubound(particles_atom_pointer, 1)))
+      allocate(svInv(lbound(particles_inverse_pointer, 1):ubound(particles_inverse_pointer, 1)))
+      allocate(parElec(lbound(particles_elec_pointer, 1):ubound(particles_elec_pointer, 1)))
+      allocate(parIon(lbound(particles_ion_pointer, 1):ubound(particles_ion_pointer, 1)))
+      allocate(parAtom(lbound(particles_atom_pointer, 1):ubound(particles_atom_pointer, 1)))
+      allocate(parInv(lbound(particles_inverse_pointer, 1):ubound(particles_inverse_pointer, 1)))
+
+      svElec = particles_elec_pointer
+      svIon  = particles_ion_pointer
+      svAtom = particles_atom_pointer
+      svInv  = particles_inverse_pointer
+
+      call Update_Pointer_Arrays_sequential()
+      parElec = particles_elec_pointer
+      parIon  = particles_ion_pointer
+      parAtom = particles_atom_pointer
+      parInv  = particles_inverse_pointer
+
+      ! Restore the pre-rebuild state for the parallel run
+      particles_elec_pointer    = svElec
+      particles_ion_pointer     = svIon
+      particles_atom_pointer    = svAtom
+      particles_inverse_pointer = svInv
+
+      call Update_Pointer_Arrays_parallel()
+      svElec = particles_elec_pointer
+      svIon  = particles_ion_pointer
+      svAtom = particles_atom_pointer
+      svInv  = particles_inverse_pointer
+
+      call Assert_True(all(parElec == svElec), 'Pointers: parallel elec pointers == sequential')
+      call Assert_True(all(parIon  == svIon),  'Pointers: parallel ion pointers == sequential')
+      call Assert_True(all(parAtom == svAtom), 'Pointers: parallel atom pointers == sequential')
+      call Assert_True(all(parInv  == svInv),  'Pointers: parallel inverse pointers == sequential')
+      ! Note: no Count_Pointer_Mismatches check here. The rebuild writes the
+      ! pointer arrays at the pre-compaction slots and only becomes a
+      ! consistent index map once Remove_Particles compacts them; comparing
+      ! the two implementations on identical input is the invariant that
+      ! matters (and what the per-thread prefix sums in the parallel version
+      ! must get right).
+
+      deallocate(svElec, svIon, svAtom, svInv)
+      deallocate(parElec, parIon, parAtom, parInv)
+    end block
+
     two_time_step = .false.
 
     print *, 'Pointer array test finished'
