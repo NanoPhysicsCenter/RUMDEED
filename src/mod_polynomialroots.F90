@@ -518,7 +518,11 @@ module mod_polynomialroots
     ! NOTE - This is a n**2 method. It should only be used for small arrays. <25
     !----------------------------------------------------------------------------
       DO j=1,SIZE(a)-1
-        k=MINLOC(a(j:))
+        ! MINLOC on the section a(j:) returns the position of the minimum
+        ! RELATIVE to the section, so offset it by j-1 to get the absolute
+        ! index. Using the relative index directly swapped the wrong element
+        ! for every j >= 2 (and could corrupt the already-sorted prefix).
+        k = j - 1 + MINLOC(a(j:))
         IF (j /= k(1)) CALL Swap(a(k(1)),a(j))
       END DO
       RETURN
