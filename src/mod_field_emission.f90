@@ -40,11 +40,6 @@ Module mod_field_emission
   ! The work function. Unit [ eV ]
   double precision, parameter :: w_theta = 2.0d0
 
-  ! Set to .true. once the l > 1 clamp error in t_y has been printed live
-  ! (audit B2 follow-up): the first clamp prints, the rest are counted in
-  ! nrFN_l_clamped and reported once by main at the end of the run.
-  logical :: fn_l_clamp_printed = .false.
-
   ! Use image Charge or not
   !logical, parameter          :: image_charge = .true.
 
