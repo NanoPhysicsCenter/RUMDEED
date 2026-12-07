@@ -362,6 +362,7 @@ contains
     nrPart_remove_bot = 0
     nrPart_remove_recom = 0
     nrPart_remove_ion = 0
+    nrPart_remove_life = 0
     nrElec_remove_top = 0
     nrElec_remove_bot = 0
     nrElec_remove_recom = 0
@@ -369,6 +370,7 @@ contains
     nrIon_remove_top = 0
     nrIon_remove_bot = 0
     nrIon_remove_recom = 0
+    nrIon_remove_life = 0
     nrAtom_remove_ion = 0
 
     nrElec_remove_top_emit = 0
