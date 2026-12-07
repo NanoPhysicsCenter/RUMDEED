@@ -101,6 +101,15 @@ end subroutine Do_Electron_Atom_Collisions
 ! with modes 2 and 4 it ran, but counted the decay as remove_top, inflating
 ! the "absorbed at the anode" bookkeeping. Do_Electron_Atom_Collisions now
 ! calls this routine for every mode that can create ions, before dispatching.
+!
+! Thread safety: this loop is parallel and calls Mark_Particles_Remove, which
+! elsewhere is only ever called from serial loops. That is safe here because
+! every write Mark_Particles_Remove performs belongs to exactly one loop
+! index i: particles_mask(i), particles_charge(i), and the species mask entry
+! at the unique particles_inverse_pointer(i) (the inverse pointer is a
+! bijection, so no two threads touch the same slot), while the removal
+! counters it updates are incremented with !$OMP ATOMIC UPDATE. If you ever
+! add shared-state updates to Mark_Particles_Remove, revisit this call site.
 
 subroutine Remove_Expired_Ions(step)
   integer, intent(in) :: step
