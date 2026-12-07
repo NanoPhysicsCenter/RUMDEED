@@ -74,6 +74,23 @@ module mod_global
   double precision, parameter :: vel_scale = length_scale / time_scale ! Velocity scale (1 nm / 1 ps)
   double precision, parameter :: cur_scale = 1.0d0 ! Current scale (1 A)
 
+  ! ----------------------------------------------------------------------------
+  ! Plummer softening length for the Coulomb / image-charge 1/r**3 kernels.
+  ! The pair and image-charge forces use r = sqrt(|diff|**2 + eps**2) so that
+  ! 1/r**3 stays finite for (near-)coincident particles. This eps is a physical
+  ! regularization length and is deliberately kept SEPARATE from the I/O
+  ! length_scale above: they are unrelated quantities that happened to share a
+  ! symbol. At the default 0.01 nm the softened force differs from pure
+  ! Coulomb by <0.02% even at a 1 nm separation and is negligible beyond, so
+  ! it is inert at the nanometre separations that matter in 10-100 nm devices
+  ! while still guarding the division by zero. (It used to be length_scale =
+  ! 1 nm, which suppressed the force by ~65% at a 1 nm separation.) A compile-
+  ! time parameter, not a namelist variable: it is read inside pure functions
+  ! (e.g. Cyl_IC_Force, field_E_planar) and OpenMP default(none) / OpenACC
+  ! kernels, where a runtime module variable would be illegal or need explicit
+  ! data-scope clauses. To retune, edit this line and rebuild.
+  double precision, parameter :: coulomb_softening = 0.01d-9 ! Coulomb/image-charge Plummer softening length (0.01 nm)
+
 
   ! ----------------------------------------------------------------------------
   ! Parameters for the surface integration using CUBA (see mod_cuba_integration).
