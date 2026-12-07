@@ -298,16 +298,51 @@ contains
     double precision, intent(in)                 :: F
     double precision, dimension(1:3), intent(in) :: pos
     double precision                             :: l
+    logical                                      :: was_printed
 
     if (image_charge .eqv. .true.) then
       l = l_const * (-1.0d0*F) / w_theta_xy(pos)**2 ! l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
       if (l > 1.0d0) then
-        print *, 'Error: l > 1.0'
-        print *, 'l = ', l, ', F = ', F
-        print *, 'x = ', pos(1), 'y = ', pos(2)
+        ! Clamp exactly like v_y above and count the clamp, same as
+        ! mod_field_emission_v2 and mod_cylindrical_tip (audit B2). This is
+        ! called for every sampled emitter point and l exceeds 1 routinely at
+        ! high fields (the approximation is simply out of range there), so
+        ! the former three print statements per clamp flooded stdout and
+        ! dominated the run time. The FIRST clamp still prints the error once
+        ! live, the rest are only counted; main.F90 reports the total once at
+        ! the end of the run.
+        !
+        ! The print gate is an atomic capture on a logical flag: the capture
+        ! serialises the read-modify-write, so exactly one thread observes
+        ! the flag as .false. and prints. (A plain atomic increment followed
+        ! by a read of the counter would race: the winner of the increment
+        ! could read a counter another thread already bumped, and nobody
+        ! would print. The plain write after the block is the fallback for
+        ! OpenMP-disabled builds, where the OpenMP sentinel lines are ignored;
+        ! it writes the same value the capture already wrote, so it cannot
+        ! cause a second thread to see .false. Strictly speaking, in an
+        ! OpenMP build that plain write (and the plain read above the
+        ! capture) are data races against the capture, but they are benign
+        ! by value: the plain write stores only .true., a value the capture
+        ! never reverts, and the plain read's result is overwritten by the
+        ! capture before it is used. FFLAGS has no -cpp, so these lines
+        ! cannot be compiled out of the OpenMP build instead.)
+        !$OMP ATOMIC UPDATE
+        nrFN_l_clamped = nrFN_l_clamped + 1
+
+        was_printed = fn_l_clamp_printed
+        !$OMP ATOMIC CAPTURE
+        was_printed = fn_l_clamp_printed
+        fn_l_clamp_printed = .true.
+        !$OMP END ATOMIC
+        fn_l_clamp_printed = .true.
+
+        if (.not. was_printed) then
+          print *, 'Error: l > 1.0'
+          print *, 'l = ', l, ', F = ', F
+          print *, 'x = ', pos(1), 'y = ', pos(2)
+        end if
         l = 1.0d0
-        !call Write_Current_Position()
-        !stop
       end if
 
       t_y = 1.0d0 + l*(1.0d0/9.0d0 - 1.0d0/18.0d0*log(l))
