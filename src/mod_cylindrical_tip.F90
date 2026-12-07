@@ -1718,7 +1718,7 @@ pure function Cyl_IC_Force(pos_1, pos_ic, Q_ic) result(force)
     ! Distance from pos_1 to the image charge, with a small guard
     ! against r = 0 (division by zero)
     diff = pos_1 - pos_ic(:, k)
-    r = sqrt( sum(diff**2) ) + length_scale**2
+    r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
 
     ! (-1.0) since the charges are opposite
     force = force - diff*Q_ic(k)/r**3

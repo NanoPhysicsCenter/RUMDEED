@@ -824,12 +824,12 @@ contains
         ! often similar in speed. The difference is small and they fluctuate a lot,
         ! with no clear winner.
         !
-        ! Plummer softening: length_scale**2 (eps**2, a length squared, so the
+        ! Plummer softening: coulomb_softening**2 (eps**2, a length squared, so the
         ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
         !
-        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
-        !r = sqrt( dot_product(diff, diff) ) + length_scale**2
-        !r = NORM2(diff) + length_scale**2
+        r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
+        !r = sqrt( dot_product(diff, diff) ) + coulomb_softening**2
+        !r = NORM2(diff) + coulomb_softening**2
 
         ! Calculate the Coulomb force
         ! F = (r_1 - r_2) / |r_1 - r_2|^3
@@ -945,14 +945,14 @@ contains
         pre_fac_c = qd_1 * q_2 ! q_1*q_2 / (4*pi*epsilon)
 
         ! Coulomb force, F = pre_fac_c * (r_1 - r_2) / |r_1 - r_2|^3.
-        ! Plummer softening (eps = length_scale) bounds 1/r**3 as the
+        ! Plummer softening (eps = coulomb_softening) bounds 1/r**3 as the
         ! separation goes to zero, exactly like the generic loop.
         diff_x = x_1 - x_2
         diff_y = y_1 - y_2
         diff_z = z_1 - z_2
         dxy2 = diff_x**2 + diff_y**2 ! The x/y offsets are the same for all image charge partners
 
-        r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
+        r = sqrt( dxy2 + diff_z**2 + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
         inv_r3 = 1.0d0 / (r*r*r)
         fc_x = (pre_fac_c*inv_r3)*diff_x
         fc_y = (pre_fac_c*inv_r3)*diff_y
@@ -1087,10 +1087,10 @@ contains
         pre_fac_c = qd_1 * q_2 ! q_1*q_2 / (4*pi*epsilon)
 
         ! Calculate the distance between the two particles.
-        ! Plummer softening: length_scale**2 (eps**2, a length squared, so the
+        ! Plummer softening: coulomb_softening**2 (eps**2, a length squared, so the
         ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
         diff = pos_1 - pos_2
-        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
+        r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
 
         ! Calculate the Coulomb force
         ! F = (r_1 - r_2) / |r_1 - r_2|^3
@@ -1128,7 +1128,7 @@ contains
 
         ! Calculate the distance between the two particles
         diff = pos_1 - pos_2
-        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
+        r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
 
         ! Calculate the Coulomb force
         inv_r3 = 1.0d0 / (r*r*r)
@@ -1259,10 +1259,10 @@ contains
         pre_fac_c = qd_1 * q_2 ! q_1*q_2 / (4*pi*epsilon)
 
         ! Calculate the distance between the two particles.
-        ! Plummer softening: length_scale**2 (eps**2, a length squared, so the
+        ! Plummer softening: coulomb_softening**2 (eps**2, a length squared, so the
         ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
         diff = pos_1 - pos_2
-        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
+        r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
 
         ! Calculate the Coulomb force
         inv_r3 = 1.0d0 / (r*r*r)
@@ -1434,14 +1434,14 @@ contains
         pre_fac_c = qd_1 * q_2 ! q_1*q_2 / (4*pi*epsilon)
 
         ! Coulomb force, F = pre_fac_c * (r_1 - r_2) / |r_1 - r_2|^3.
-        ! As in the OpenMP version, Plummer softening (eps = length_scale)
+        ! As in the OpenMP version, Plummer softening (eps = coulomb_softening)
         ! bounds 1/r**3 as the separation goes to zero.
         diff_x = x_1 - x_2
         diff_y = y_1 - y_2
         diff_z = z_1 - z_2
         dxy2 = diff_x**2 + diff_y**2 ! The x/y offsets are the same for all image charge partners
 
-        r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
+        r = sqrt( dxy2 + diff_z**2 + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
         inv_r3 = 1.0d0 / (r*r*r)
         a_x = a_x + pre_fac_c*inv_r3*diff_x
         a_y = a_y + pre_fac_c*inv_r3*diff_y
@@ -1514,7 +1514,7 @@ contains
         diff_y = y_1 - y_2
         diff_z = z_1 - z_2
 
-        r = sqrt( diff_x**2 + diff_y**2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
+        r = sqrt( diff_x**2 + diff_y**2 + diff_z**2 + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
         inv_r3 = 1.0d0 / (r*r*r)
         a_x = a_x + pre_fac_c*inv_r3*diff_x
         a_y = a_y + pre_fac_c*inv_r3*diff_y
@@ -1658,9 +1658,9 @@ contains
 
       ! Calculate the distance between the two particles
       diff = pos_1 - pos_2
-      r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
-      !r = sqrt( dot_product(diff, diff) ) + length_scale**2
-      !r = NORM2(diff) + length_scale**2 ! distance + guard against r = 0 (division by zero)
+      r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
+      !r = sqrt( dot_product(diff, diff) ) + coulomb_softening**2
+      !r = NORM2(diff) + coulomb_softening**2 ! distance + guard against r = 0 (division by zero)
 
       ! Calculate the Coulomb force
       ! F = (r_1 - r_2) / |r_1 - r_2|^3
@@ -1716,10 +1716,10 @@ contains
       pre_fac_c = q_2 * div_fac_c ! q_2 / (4*pi*epsilon)
 
       ! Calculate the distance between the two particles.
-      ! Plummer softening: length_scale**2 (eps**2, a length squared, so the
+      ! Plummer softening: coulomb_softening**2 (eps**2, a length squared, so the
       ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
       diff = pos_1 - pos_2
-      r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
+      r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
 
       ! Calculate the Coulomb force
       ! F = (r_1 - r_2) / |r_1 - r_2|^3
@@ -1750,10 +1750,10 @@ contains
       pre_fac_c = q_2 * div_fac_c ! q_2 / (4*pi*epsilon)
 
       ! Calculate the distance between the two particles.
-      ! Plummer softening: length_scale**2 (eps**2, a length squared, so the
+      ! Plummer softening: coulomb_softening**2 (eps**2, a length squared, so the
       ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
       diff = pos_1 - pos_2
-      r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
+      r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
 
       ! Calculate the Coulomb force
       ! F = (r_1 - r_2) / |r_1 - r_2|^3
@@ -1928,7 +1928,7 @@ contains
           diff_z = z_1 - z_2
           dxy2 = diff_x**2 + diff_y**2 ! Same for all image charge partners
 
-          r = sqrt( dxy2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
+          r = sqrt( dxy2 + diff_z**2 + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
           inv_r3 = 1.0d0 / (r*r*r)
           f_x = f_x + pre_fac_c*inv_r3*diff_x
           f_y = f_y + pre_fac_c*inv_r3*diff_y
@@ -2016,7 +2016,7 @@ contains
           diff_y = y_1 - y_2
           diff_z = z_1 - z_2
 
-          r = sqrt( diff_x**2 + diff_y**2 + diff_z**2 + length_scale**2 ) ! Plummer softening, eps = length_scale
+          r = sqrt( diff_x**2 + diff_y**2 + diff_z**2 + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
           inv_r3 = 1.0d0 / (r*r*r)
           f_x = f_x + pre_fac_c*inv_r3*diff_x
           f_y = f_y + pre_fac_c*inv_r3*diff_y
@@ -2096,7 +2096,7 @@ contains
       pos_ic(3) = -1.0d0*pos_2(3) ! Change z
 
       diff = pos_1 - pos_ic
-      r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
+      r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
       inv_r3 = 1.0d0 / (r*r*r)
       Force_Image_charges_v2 = (-1.0d0)*diff*inv_r3 ! -1.0d0 because of the opposite charge
 
@@ -2105,14 +2105,14 @@ contains
         ! Plus n
         pos_ic(3) = 2.0d0*n*d - pos_2(3) ! Change z
         diff = pos_1 - pos_ic
-        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
+        r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
         inv_r3 = 1.0d0 / (r*r*r)
         Force_Image_charges_v2 = Force_Image_charges_v2 + (-1.0d0)*diff*inv_r3 ! -1.0d0 because of the opposite charge
 
         ! Negative n
         pos_ic(3) = -2.0d0*n*d - pos_2(3) ! Change z
         diff = pos_1 - pos_ic
-        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
+        r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
         inv_r3 = 1.0d0 / (r*r*r)
         Force_Image_charges_v2 = Force_Image_charges_v2 + (-1.0d0)*diff*inv_r3 ! -1.0d0 because of the opposite charge
 
@@ -2120,14 +2120,14 @@ contains
         ! Plus n
         pos_ic(3) = 2.0d0*n*d + pos_2(3) ! Change z
         diff = pos_1 - pos_ic
-        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
+        r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
         inv_r3 = 1.0d0 / (r*r*r)
         Force_Image_charges_v2 = Force_Image_charges_v2 + (+1.0d0)*diff*inv_r3 ! +1.0d0 because of the same charge
 
         ! Negative n
         pos_ic(3) = -2.0d0*n*d + pos_2(3) ! Change z
         diff = pos_1 - pos_ic
-        r = sqrt( sum(diff**2) + length_scale**2 ) ! Plummer softening, eps = length_scale
+        r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
         inv_r3 = 1.0d0 / (r*r*r)
         Force_Image_charges_v2 = Force_Image_charges_v2 + (+1.0d0)*diff*inv_r3 ! +1.0d0 because of the same charge
       end do

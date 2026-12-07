@@ -824,7 +824,7 @@ function Image_Charge_Torus_single(pos_1, pos_2)
 
       ! Calculate the force/acceleration on the particle at pos_1 due to the image charge
       diff = pos_1 - pos_ic
-      r = sqrt( sum(diff**2) ) + length_scale**2
+      r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
       Image_Charge_Torus_single = (-1.0d0)*(diff*q_ic/r**3)
     end if
 end function Image_Charge_Torus_single
@@ -901,7 +901,7 @@ pure function Torus_IC_Force(pos_1, pos_ic, q_ic) result(force)
     ! Distance from pos_1 to the image charge, with a small guard
     ! against r = 0 (division by zero)
     diff = pos_1 - pos_ic
-    r = sqrt( sum(diff**2) ) + length_scale**2
+    r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
 
     ! (-1.0) since the charges are opposite
     force = (-1.0d0)*(diff*q_ic/r**3)
