@@ -1926,7 +1926,13 @@ subroutine Do_Surface_Integration(N_sup)
         ! counter another thread already bumped, and nobody would print.)
         ! The plain write after the block is the fallback for OpenMP-disabled
         ! builds, where the sentinel lines are ignored; it writes the same
-        ! value, so it cannot cause a second thread to see .false.
+        ! value, so it cannot cause a second thread to see .false. Strictly
+        ! speaking, in an OpenMP build that plain write (and the plain read
+        ! above the capture) are data races against the capture, but they are
+        ! benign by value: the plain write stores only .true., a value the
+        ! capture never reverts, and the plain read's result is overwritten
+        ! by the capture before it is used. FFLAGS has no -cpp, so these
+        ! lines cannot be compiled out of the OpenMP build instead.
         !$OMP ATOMIC UPDATE
         nrFN_l_clamped = nrFN_l_clamped + 1
 
