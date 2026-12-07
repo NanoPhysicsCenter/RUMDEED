@@ -309,6 +309,16 @@ contains
           !$OMP ATOMIC UPDATE
           nrIon_remove_bot = nrIon_remove_bot + 1
 
+        CASE (remove_life) ! Ion lifetime expired (decay)
+          ! Counted separately from remove_top: an ion that decayed was not
+          ! absorbed at the anode, and must not inflate the absorbed-particle
+          ! bookkeeping.
+          !$OMP ATOMIC UPDATE
+          nrPart_remove_life = nrPart_remove_life + 1
+
+          !$OMP ATOMIC UPDATE
+          nrIon_remove_life = nrIon_remove_life + 1
+
         CASE (remove_recom) ! Recombination
           !$OMP ATOMIC UPDATE
           nrPart_remove_recom = nrPart_remove_recom + 1
