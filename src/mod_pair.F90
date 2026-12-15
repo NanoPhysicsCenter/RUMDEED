@@ -564,6 +564,7 @@ contains
       nrPart_remove_bot = 0
       nrPart_remove_recom = 0
       nrPart_remove_ion = 0
+      nrPart_remove_life = 0
       nrElec_remove_top = 0
       nrElec_remove_bot = 0
       nrElec_remove_recom = 0
@@ -571,6 +572,7 @@ contains
       nrIon_remove_top = 0
       nrIon_remove_bot = 0
       nrIon_remove_recom = 0
+      nrIon_remove_life = 0
       nrAtom_remove_ion = 0
 
       nrElec_remove_top_emit(1:MAX_EMITTERS) = 0
@@ -822,6 +824,11 @@ contains
 
     write (ud_absorb_recom, "(ES12.4, *(tr2, i8))", iostat=IFAIL) cur_time, step, &
     & nrPart_remove_recom, nrElec_remove_recom, nrIon_remove_recom
+
+    ! Ions removed because their lifetime expired (remove_life). Same columns
+    ! as the files above; only ions decay, so the electron column is always 0.
+    write (ud_absorb_life, "(ES12.4, *(tr2, i8))", iostat=IFAIL) cur_time, step, &
+    & nrPart_remove_life, 0, nrIon_remove_life
   end subroutine Write_Absorbed
 
   ! ----------------------------------------------------------------------------

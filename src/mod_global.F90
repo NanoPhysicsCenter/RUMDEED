@@ -389,6 +389,7 @@ module mod_global
   integer :: ud_absorb_top ! File for absorbed electrons and ion's
   integer :: ud_absorb_bot ! File for absorbed electrons and ion's
   integer :: ud_absorb_recom ! File for absorbed electrons and ions during recombination
+  integer :: ud_absorb_life ! File for ions removed when their lifetime expired
   integer :: ud_ramo ! File for the Ramo current
   integer :: ud_volt ! Voltage in the system
   integer :: ud_debug ! File for debuging and testing

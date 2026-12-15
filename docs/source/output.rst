@@ -85,11 +85,11 @@ Text files ending in .dt have data organized as columns. Files ending in .bin ar
 
 ----------
 
-| **absorbed.dt**, **absorbed_bot.dt**, **absorbed_top.dt** and **absorbed_recom.dt**
-| The file absorbed.dt contains information about the number of particles absorbed by the cathode or anode, while absorbed_bot.dt contains data only for the cathode and absorbed_top.dt only for the anode. The file absorbed_recom.dt contains the number of particles removed through recombination.
+| **absorbed.dt**, **absorbed_bot.dt**, **absorbed_top.dt**, **absorbed_recom.dt** and **absorbed_life.dt**
+| The file absorbed.dt contains the total number of particles removed in each time step, for any reason, while absorbed_bot.dt contains data only for the cathode and absorbed_top.dt only for the anode. The file absorbed_recom.dt contains the number of particles removed through recombination, and absorbed_life.dt the number of ions removed because their lifetime :ref:`ION_LIFE_TIME <run>` expired (its electron column is always 0). Particles consumed by ionization have no file of their own, so the totals in absorbed.dt can exceed the sum of the other four files.
 | The data in the columns is
 
-.. list-table:: absorbed.dt, absorbed_bot.dt, absorbed_top.dt, absorbed_recom.dt
+.. list-table:: absorbed.dt, absorbed_bot.dt, absorbed_top.dt, absorbed_recom.dt, absorbed_life.dt
   :widths: auto
   :header-rows: 1
   :stub-columns: 1

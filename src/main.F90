@@ -643,6 +643,12 @@ contains
       stop
     end if
 
+    open(newunit=ud_absorb_life, iostat=IFAIL, file='out/absorbed_life.dt', status='REPLACE', action='write')
+    if (IFAIL /= 0) then
+      print *, 'RUMDEED: Failed to open file absorbed_life.dt. ABORTING'
+      stop
+    end if
+
     open(newunit=ud_ramo, iostat=IFAIL, file='out/ramo_current.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file ramo_current.dt. ABORTING'
@@ -1008,6 +1014,7 @@ contains
     close(unit=ud_absorb_top, status='keep')
     close(unit=ud_absorb_bot, status='keep')
     close(unit=ud_absorb_recom, status='keep')
+    close(unit=ud_absorb_life, status='keep')
     close(unit=ud_ramo, status='keep')
     close(unit=ud_ramo_sec, status='keep')
     close(unit=ud_ionization_data, status='keep')
