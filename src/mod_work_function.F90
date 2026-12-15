@@ -61,7 +61,7 @@ contains
       print *, 'RUMDEED: Failed to open file work. ABORTING'
       print *, IFAIL
       print *, iomsg
-      stop
+      error stop 1
     end if
 
     ! Read the type of work function to use
@@ -70,7 +70,7 @@ contains
       print '(a)', 'RUMDEED: Failed to read file work. ABORTING'
       print *, IFAIL
       print *, iomsg
-      stop
+      error stop 1
     end if
 
     SELECT CASE (WORK_TYPE)
@@ -85,7 +85,7 @@ contains
         print '(a)', 'RUMDEED: Failed to read matrix size from file work. ABORTING'
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
 
       ! Length of each section
@@ -102,7 +102,7 @@ contains
           print '(a)', 'RUMDEED: Failed to read matrix row from file work. ABORTING'
           print *, IFAIL
           print *, iomsg
-          stop
+          error stop 1
         end if
       end do
     case (WORK_GAUSS)
@@ -120,7 +120,7 @@ contains
         print '(a)', 'RUMDEED: Failed to read base work function from file work. ABORTING'
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
 
       ! Read the number of gaussian points
@@ -129,7 +129,7 @@ contains
         print '(a)', 'RUMDEED: Failed to read number of gaussian points from file work. ABORTING'
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
 
       ! Allocate the storage array's
@@ -150,7 +150,7 @@ contains
           print '(a)', 'RUMDEED: Failed to read gaussian point from file work. ABORTING'
           print *, IFAIL
           print *, iomsg
-          stop
+          error stop 1
         end if
       end do
     case (WORK_CIRCLE)
@@ -167,7 +167,7 @@ contains
         print '(a)', 'RUMDEED: Failed to read number of sites from file work. ABORTING'
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
 
       ! Allocate variables
@@ -183,7 +183,7 @@ contains
           print '(a)', 'RUMDEED: Failed to read voronoi site from file work. ABORTING'
           print *, IFAIL
           print *, iomsg
-          stop
+          error stop 1
         end if
 
         ! Coordinates in the file should be given on scale from [0, 1]

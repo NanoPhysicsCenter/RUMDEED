@@ -102,6 +102,7 @@ contains
 
     subroutine Read_Polarso_Variables()
         integer :: ud_polarso, IFAIL, emit
+        character(len=256) :: iomsg
 
         !Open the file 'polarso' for reading and check for errors.
         !The file is optional: without it the defaults apply (use_polarso = .false.).
@@ -111,7 +112,16 @@ contains
         return
         end if
 
-        read(ud_polarso, NML=polarso)
+        ! A malformed polarso file (typo in a keyword, bad value) is a user
+        ! error: report it and exit non-zero, like the input namelist read.
+        read(ud_polarso, NML=polarso, iostat=IFAIL, iomsg=iomsg)
+        if (IFAIL /= 0) then
+          print '(a)', 'RUMDEED: ERROR reading the polarso file'
+          print '(a, i0)', 'RUMDEED: iostat = ', IFAIL
+          print '(a, a)', 'RUMDEED: ', trim(iomsg)
+          close(unit=ud_polarso, iostat=IFAIL, status='keep')
+          error stop 1
+        end if
 
         ! Close the 'polarso' file
         close(unit=ud_polarso, iostat=IFAIL, status='keep')

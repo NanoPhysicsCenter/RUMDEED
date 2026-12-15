@@ -271,7 +271,7 @@ subroutine Create_KD_Tree()
     open(newunit=ud_meshdata, iostat=IFAIL, file=filename_meshdata, status='OLD', action='READ')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_meshdata
-      stop
+      error stop 1
     end if
 
     ! Count the number of lines in the file
@@ -282,7 +282,7 @@ subroutine Create_KD_Tree()
       if (IFAIL > 0) then ! A read error mid-file, not the end
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata
         print *, IFAIL
-        stop
+        error stop 1
       end if
       n_points = n_points + 1
     end do
@@ -301,7 +301,7 @@ subroutine Create_KD_Tree()
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
     
       ! Convert from mm to m
@@ -330,7 +330,7 @@ subroutine Create_KD_Tree()
     open(newunit=ud_meshdata_1V, iostat=IFAIL, file=filename_meshdata_1V, status='OLD', action='READ')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_meshdata_1V
-      stop
+      error stop 1
     end if
 
     ! Count the number of lines in the file
@@ -341,7 +341,7 @@ subroutine Create_KD_Tree()
       if (IFAIL > 0) then ! A read error mid-file, not the end
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata_1V
         print *, IFAIL
-        stop
+        error stop 1
       end if
       n_points = n_points + 1
     end do
@@ -361,7 +361,7 @@ subroutine Create_KD_Tree()
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata_1V
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
     
       ! Convert from mm to m
@@ -396,7 +396,7 @@ subroutine Create_KD_Tree()
     open(newunit=ud_imagedata, iostat=IFAIL, file=filename_imagedata, status='OLD', action='READ')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_imagedata
-      stop
+      error stop 1
     end if
 
     ! Count the number of lines in the file
@@ -407,7 +407,7 @@ subroutine Create_KD_Tree()
       if (IFAIL > 0) then ! A read error mid-file, not the end
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_imagedata
         print *, IFAIL
-        stop
+        error stop 1
       end if
       n_points = n_points + 1
     end do
@@ -448,7 +448,7 @@ subroutine Create_KD_Tree()
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_imagedata
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
 
       !print *, 'kd_image_elec_pos(:, k) = ', kd_image_elec_pos(:, k)
@@ -2470,7 +2470,7 @@ subroutine Calc_E_circle_cyl(per)
   open(newunit=ud_cyl_around, iostat=IFAIL, file=filename_cyl_circle, status='REPLACE', action='WRITE')
   if (IFAIL /= 0) then
     print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_circle
-    stop
+    error stop 1
   end if
 
   ! Write data to file
@@ -2570,12 +2570,12 @@ subroutine Calc_E_edge_cyl(per)
     open(newunit=ud_cyl_side_left, iostat=IFAIL, file=filename_cyl_side_left, status='REPLACE', action='WRITE')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_side_left
-      stop
+      error stop 1
     end if
     open(newunit=ud_cyl_side_right, iostat=IFAIL, file=filename_cyl_side_right, status='REPLACE', action='WRITE')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_side_right
-      stop
+      error stop 1
     end if
 
     ! Write data to files
@@ -2679,12 +2679,12 @@ subroutine Calc_E_corner_cyl(per)
     open(newunit=ud_cyl_corner_left, iostat=IFAIL, file=filename_cyl_corner_left, status='REPLACE', action='WRITE')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_corner_left
-      stop
+      error stop 1
     end if
     open(newunit=ud_cyl_corner_right, iostat=IFAIL, file=filename_cyl_corner_right, status='REPLACE', action='WRITE')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_corner_right
-      stop
+      error stop 1
     end if
 
     ! Write data to files
@@ -2781,12 +2781,12 @@ subroutine Calc_E_top_cyl(per)
     open(newunit=ud_cyl_top_left, iostat=IFAIL, file=filename_cyl_top_left, status='REPLACE', action='WRITE')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_top_left
-      stop
+      error stop 1
     end if
     open(newunit=ud_cyl_top_right, iostat=IFAIL, file=filename_cyl_top_right, status='REPLACE', action='WRITE')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_top_right
-      stop
+      error stop 1
     end if
 
     ! Write data to files
@@ -2919,7 +2919,7 @@ subroutine Calc_E_cyl(per)
     open(newunit=ud_cyl, iostat=IFAIL, file=filename_cyl, status='REPLACE', action='WRITE')
     if (IFAIL /= 0) then
         print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file out/cyl_E.dt'
-        stop
+        error stop 1
     end if
 
     ! Write data to file

@@ -1917,7 +1917,7 @@ subroutine Read_Cross_Section()
   open(newunit=ud_cross, iostat=IFAIL, file=filename_tot, status='OLD', action='READ')
   if (IFAIL /= 0) then
     print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_tot
-    stop
+    error stop 1
   end if
 
   ! Count the number of lines in the file
@@ -1928,7 +1928,7 @@ subroutine Read_Cross_Section()
     if (IFAIL > 0) then ! A read error mid-file, not the end
       print '(a, a)', 'RUMDEED: ERROR reading file ', filename_tot
       print *, IFAIL
-      stop
+      error stop 1
     end if
     n = n + 1
   end do
@@ -1946,7 +1946,7 @@ subroutine Read_Cross_Section()
       print '(a, a)', 'RUMDEED: ERROR reading file ', filename_tot
       print *, IFAIL
       print *, iomsg
-      stop
+      error stop 1
     end if
   end do
 
@@ -1962,7 +1962,7 @@ subroutine Read_Cross_Section()
   open(newunit=ud_cross, iostat=IFAIL, file=filename_ion, status='OLD', action='READ')
   if (IFAIL /= 0) then
     print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_ion
-    stop
+    error stop 1
   end if
 
   ! Count the number of lines in the file
@@ -1973,7 +1973,7 @@ subroutine Read_Cross_Section()
     if (IFAIL > 0) then ! A read error mid-file, not the end
       print '(a, a)', 'RUMDEED: ERROR reading file ', filename_ion
       print *, IFAIL
-      stop
+      error stop 1
     end if
     n = n + 1
   end do
@@ -1991,7 +1991,7 @@ subroutine Read_Cross_Section()
       print '(a, a)', 'RUMDEED: ERROR reading file ', filename_ion
       print *, IFAIL
       print *, iomsg
-      stop
+      error stop 1
     end if
   end do
 

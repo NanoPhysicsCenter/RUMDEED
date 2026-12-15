@@ -187,7 +187,7 @@ subroutine Create_KD_Tree()
     open(newunit=ud_meshdata, iostat=IFAIL, file=filename_meshdata, status='OLD', action='READ')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_meshdata
-      stop
+      error stop 1
     end if
 
     ! Count the number of lines in the file
@@ -198,7 +198,7 @@ subroutine Create_KD_Tree()
       if (IFAIL > 0) then ! A read error mid-file, not the end
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata
         print *, IFAIL
-        stop
+        error stop 1
       end if
       n_points = n_points + 1
     end do
@@ -217,7 +217,7 @@ subroutine Create_KD_Tree()
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
     
       ! Convert from mm to m
@@ -252,7 +252,7 @@ subroutine Create_KD_Tree()
     open(newunit=ud_meshdata_1V, iostat=IFAIL, file=filename_meshdata_1V, status='OLD', action='READ')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_meshdata_1V
-      stop
+      error stop 1
     end if
 
     ! Count the number of lines in the file
@@ -263,7 +263,7 @@ subroutine Create_KD_Tree()
       if (IFAIL > 0) then ! A read error mid-file, not the end
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata_1V
         print *, IFAIL
-        stop
+        error stop 1
       end if
       n_points = n_points + 1
     end do
@@ -283,7 +283,7 @@ subroutine Create_KD_Tree()
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata_1V
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
     
       ! Convert from mm to m
@@ -319,7 +319,7 @@ subroutine Create_KD_Tree()
     open(newunit=ud_imagedata, iostat=IFAIL, file=filename_imagedata, status='OLD', action='READ')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_imagedata
-      stop
+      error stop 1
     end if
 
     ! Count the number of lines in the file
@@ -330,7 +330,7 @@ subroutine Create_KD_Tree()
       if (IFAIL > 0) then ! A read error mid-file, not the end
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_imagedata
         print *, IFAIL
-        stop
+        error stop 1
       end if
       n_points = n_points + 1
     end do
@@ -352,7 +352,7 @@ subroutine Create_KD_Tree()
         print '(a, a)', 'RUMDEED: ERROR reading file ', filename_imagedata
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
 
       ! Data file uses meters (no unit conversion needed)
@@ -461,7 +461,7 @@ subroutine Calc_E_Along_Top(per)
   open(newunit=ud_cyl_around, iostat=IFAIL, file=filename_cyl_circle, status='REPLACE', action='WRITE')
   if (IFAIL /= 0) then
     print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_circle
-    stop
+    error stop 1
   end if
 
   ! Write data to file
@@ -542,7 +542,7 @@ subroutine Calc_E_Around_Top(per)
   open(newunit=ud_cyl_around, iostat=IFAIL, file=filename_cyl_circle, status='REPLACE', action='WRITE')
   if (IFAIL /= 0) then
     print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_circle
-    stop
+    error stop 1
   end if
 
   ! Write data to file

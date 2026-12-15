@@ -65,7 +65,7 @@ contains
       print *, 'RUMDEED: Failed to open file laser. ABORTING'
       print *, IFAIL
       print *, iomsg
-      stop
+      error stop 1
 
     end if
 
@@ -75,7 +75,7 @@ contains
       print '(a)', 'RUMDEED: Failed to read file laser. ABORTING'
       print *, IFAIL
       print *, iomsg
-      stop
+      error stop 1
     end if
 
     select case (GAUSS_MODE)
@@ -94,7 +94,7 @@ contains
               print '(a)', 'RUMDEED: Failed to read photon energy from file laser. ABORTING'
               print *, IFAIL
               print *, iomsg
-              stop
+              error stop 1
             end if
             ! Read Gaussian parameters from the file (mu, std and Amplitude) 
             read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude
@@ -102,7 +102,7 @@ contains
               print '(a)', 'RUMDEED: Failed to read Gaussian pulse parameters from file laser. ABORTING'
               print *, IFAIL
               print *, iomsg
-              stop
+              error stop 1
             end if
 
           case (LASER_POISSON)
@@ -114,7 +114,7 @@ contains
               print '(a)', 'RUMDEED: Failed to read photon energy from file laser. ABORTING'
               print *, IFAIL
               print *, iomsg
-              stop
+              error stop 1
             end if
             ! Read Gaussian parameters from the file (mu, std and Amplitude) 
             read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude
@@ -122,7 +122,7 @@ contains
               print '(a)', 'RUMDEED: Failed to read Gaussian pulse parameters from file laser. ABORTING'
               print *, IFAIL
               print *, iomsg
-              stop
+              error stop 1
             end if
             ! print *, Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude, laser_energy, laser_variation
 
@@ -148,7 +148,7 @@ contains
               print '(a)', 'RUMDEED: Failed to read laser energy from file laser. ABORTING'
               print *, IFAIL
               print *, iomsg
-              stop
+              error stop 1
             end if
 
           case (LASER_POISSON)
@@ -160,7 +160,7 @@ contains
               print '(a)', 'RUMDEED: Failed to read laser energy from file laser. ABORTING'
               print *, IFAIL
               print *, iomsg
-              stop
+              error stop 1
             end if
 
           case DEFAULT
@@ -258,7 +258,7 @@ contains
       print *, 'RUMDEED: Failed to open file w_spots. ABORTING'
       print *, IFAIL
       print *, iomsg
-      stop
+      error stop 1
     end if
 
     read(unit=ud_spot, FMT=*, iostat=IFAIL, iomsg=iomsg) num_spots
@@ -266,7 +266,7 @@ contains
       print '(a)', 'RUMDEED: Failed to read number of spots from file w_spots. ABORTING'
       print *, IFAIL
       print *, iomsg
-      stop
+      error stop 1
     end if
     print '(a)', 'RUMDEED: Reading spot file'
     
@@ -281,7 +281,7 @@ contains
         print '(a)', 'RUMDEED: Failed to read spot from file w_spots. ABORTING'
         print *, IFAIL
         print *, iomsg
-        stop
+        error stop 1
       end if
       spot_pos(1:2, i) = spot_pos(1:2, i) * length_scale
       spot_radius_sq(i) = (spot_radius_sq(i) * length_scale)**2
