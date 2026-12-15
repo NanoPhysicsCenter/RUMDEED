@@ -40,6 +40,20 @@ cd /tmp/rt && OMP_NUM_THREADS=4 ./RUMDEED.out    # ends with "Test summary: N pa
 - There is no per-test selection: to run one test, comment out the other `call Test_...` lines in `Run_Tests` temporarily. New tests are subroutines in `mod_tests.F90` using `Assert_True` / `Assert_Close` / `Assert_Close_Vec`, called from `Run_Tests`.
 - Thread-sensitive code should also be checked with `OMP_NUM_THREADS=1`, a larger count, and `OMP_DYNAMIC=true`.
 
+## Linting
+
+Run the [fortitude](https://fortitude.readthedocs.io) linter on every Fortran file you add or change, and fix what it reports in the code you touched, before considering the work done:
+
+```sh
+fortitude check src/mod_foo.F90 src/mod_bar.F90   # or: fortitude check src
+fortitude check --fix src/mod_foo.F90             # safe auto-fixes (formatting, quotes, keyword case)
+```
+
+- `fortitude.toml` encodes the project style: lowercase keywords, single-quoted strings, 132-column lines, `==` rather than `.eq.`. It deliberately allows `(/ ... /)` array literals, `kind=8` and bare `use` statements, so don't "modernise" those. It excludes `src/kdtree2/` and the stale `* copy.F90` files.
+- `src/` still has older violations that can't be auto-fixed (unchecked `stat`, missing `external` in `implicit none`, `select case` without `case default`). Don't add new ones, and don't rewrite unrelated code just to clear old ones.
+- `--fix` changes `#include "x.inc"` to single quotes, which cpp rejects. Put `! allow(bad-quote-string)` on the line before every `#include` (as in `mod_verlet.F90`), and check that `#` lines are unchanged after a fix.
+- Suppress a single finding with an `! allow(<rule-name>)` comment, not by editing `fortitude.toml`. Change the config only for a project-wide style decision.
+
 ## Running
 
 The program reads the `input` namelist (`namelist /input/` in `src/mod_global.F90` lists every variable) from the current directory and writes to `out/`. `Examples/*/` hold ready-to-run inputs plus the auxiliary files each mode reads (`work`, `laser`, cross-section and mesh data); see `Examples/README.md`. Run e.g. `cd Examples/Planar-FE/2.0eV && ../../../build/RUMDEED.out`.
