@@ -7,13 +7,12 @@
 module mod_pair
   use mod_global
   ! OpenMP runtime symbols are only referenced in OpenMP builds, so an
-  ! OPENMP=no build neither needs omp_lib nor its library. This used to be
-  ! done with the bare "!$" sentinel, which is the obsolescent OpenMP 1.x/2.x
-  ! form: gfortran still activates such lines, but a strict OpenMP >= 3.0
-  ! parser treats them as plain comments -- silently leaving nt = 1 and
-  ! tid = 1 below. This file is .F90, so gfortran preprocesses it even
-  ! without -cpp in FFLAGS, and _OPENMP is defined by gfortran/Intel
-  ! exactly when OpenMP is enabled.
+  ! OPENMP=no build neither needs omp_lib nor its library. The OpenMP-only
+  ! lines are guarded with #ifdef _OPENMP (defined by the compiler exactly
+  ! when OpenMP is enabled) rather than the "!$" conditional-compilation
+  ! sentinel; both are standard, the preprocessor form just makes the
+  ! multi-line guarded blocks below explicit. This file is .F90, so it is
+  ! preprocessed even without -cpp in FFLAGS.
 #ifdef _OPENMP
   use omp_lib
 #endif
@@ -650,6 +649,8 @@ contains
     integer, allocatable :: cntInv(:),  cntElec(:),  cntIon(:),  cntAtom(:)
     integer, allocatable :: baseInv(:), baseElec(:), baseIon(:), baseAtom(:)
     integer :: invMove, elecMove, ionMove, atomMove
+    integer :: nt_used  ! Team size that actually ran pass 1
+    logical :: team_ok  ! Pass 2 got the same team size as pass 1
  
     if (nrPart <= 0) return
  
@@ -665,17 +666,21 @@ contains
     cntInv  = 0; cntElec  = 0; cntIon  = 0; cntAtom  = 0
     baseInv = 0; baseElec = 0; baseIon = 0; baseAtom = 0
  
+ ! num_threads(nt) caps the team at the size of the per-thread count/base
+ ! arrays, so tid never exceeds nt. It is only an upper bound, though: with
+ ! OMP_DYNAMIC=true (or a thread limit) the runtime may run fewer threads.
+ ! That is fine for the counts (unused slots stay 0), but the prefix sums
+ ! are only valid for a pass 2 whose static schedule splits 1:nrPart into
+ ! the same chunks, i.e. that runs with the same team size. So record the
+ ! team size of pass 1 here and check it in pass 2.
+    nt_used = 1
  !$omp parallel default(none) shared(nrPart,particles_mask,particles_species, &
- !$omp& cntInv,cntElec,cntIon,cntAtom) private(tid,i) num_threads(nt)
- ! The team size is pinned to nt so that the per-thread count/base arrays,
- ! allocated with nt = omp_get_max_threads(), always match the number of
- ! threads that actually runs. Without it the prefix-sum logic broke under
- ! OMP_DYNAMIC=true or a reduced team, and tid > nt would have written out
- ! of bounds of cntInv/cntElec/cntIon/cntAtom.
+ !$omp& cntInv,cntElec,cntIon,cntAtom,nt_used) private(tid,i) num_threads(nt)
  
        tid = 1
 #ifdef _OPENMP
        tid = omp_get_thread_num() + 1   ! 1-based index for arrays
+       if (tid == 1) nt_used = omp_get_num_threads()
 #endif
  
  !$omp do schedule(static)
@@ -708,13 +713,24 @@ contains
     !------------------------------
     ! Pass 2 – repack / update
     !------------------------------
+ ! Request the team size pass 1 ran with. If the runtime hands out a
+ ! different one, the prefix sums do not match the chunks: no thread writes
+ ! anything (team_ok is decided before the barrier at the end of single)
+ ! and the sequential rebuild below does the work instead.
+    team_ok = .true.
  !$omp parallel default(none) shared(nrPart,particles_mask,particles_species,  &
  !$omp& particles_inverse_pointer, particles_elec_pointer, particles_ion_pointer, &
- !$omp& particles_atom_pointer, baseInv, baseElec, baseIon, baseAtom)           &
- !$omp private(tid,i,k,invMove,elecMove,ionMove,atomMove) num_threads(nt)
- ! Pinned to the same nt as pass 1: the exclusive prefix sums in base* were
- ! computed for exactly nt chunks of the static schedule.
+ !$omp& particles_atom_pointer, baseInv, baseElec, baseIon, baseAtom,           &
+ !$omp& nt_used, team_ok)                                                       &
+ !$omp private(tid,i,k,invMove,elecMove,ionMove,atomMove) num_threads(nt_used)
  
+#ifdef _OPENMP
+ !$omp single
+       team_ok = (omp_get_num_threads() == nt_used)
+ !$omp end single
+#endif
+
+     if (team_ok) then
        tid       = 1
 #ifdef _OPENMP
        tid       = omp_get_thread_num() + 1
@@ -756,7 +772,12 @@ contains
           end select
        end do
  !$omp end do
+     end if
  !$omp end parallel
+
+    ! Team size changed between the passes (dynamic thread adjustment):
+    ! pass 2 wrote nothing, so the arrays still hold the input state.
+    if (.not. team_ok) call Update_Pointer_Arrays_sequential()
  
     deallocate(cntInv ,cntElec ,cntIon ,cntAtom )
     deallocate(baseInv,baseElec,baseIon,baseAtom)
