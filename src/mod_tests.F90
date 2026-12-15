@@ -13,6 +13,7 @@ module mod_tests
   use mod_collisions, only: normal_dist, folded_normal_dist, folded_normal_max, &
                           & Calculate_Kramers_Cross_Section
   use mod_cuba_integration
+  use mod_polynomialroots, only: QuarticRoots
   implicit none
 
   PRIVATE
@@ -1928,9 +1929,38 @@ contains
     call Assert_True(Calculate_Kramers_Cross_Section(10.0d0) > Calculate_Kramers_Cross_Section(100.0d0), &
                    & 'Collisions: Kramers cross section decreases with energy')
 
+    ! QuarticRoots, four real roots (outputCode 31). SelectSort used the
+    ! MINLOC index on the section a(j:) as an absolute index, so for j >= 2
+    ! it swapped the wrong element and the roots came back unsorted, e.g.
+    ! (1,3,4,2). The discrete recombination/ionization callers take the first
+    ! root with 0 < t <= time_step and rely on ascending order (audit H-5).
+    call Check_Quartic_Ascending((/ 24.0d0, -50.0d0, 35.0d0, -10.0d0, 1.0d0 /), &
+                               & (/ 1.0d0, 2.0d0, 3.0d0, 4.0d0 /), '(x-1)(x-2)(x-3)(x-4)')
+    call Check_Quartic_Ascending((/ 60.0d0, 116.0d0, 71.0d0, 16.0d0, 1.0d0 /), &
+                               & (/ -10.0d0, -3.0d0, -2.0d0, -1.0d0 /), '(x+1)(x+2)(x+3)(x+10)')
+
     print *, 'Collision math test finished'
     print *, ''
   end subroutine Test_Collision_Math
+
+  ! Solve the quartic with coefficients a (constant term first) and check that
+  ! QuarticRoots reports four real roots, returned in ascending order.
+  subroutine Check_Quartic_Ascending(a, expect, label)
+    double precision, dimension(1:5), intent(in) :: a
+    double precision, dimension(1:4), intent(in) :: expect
+    character(len=*), intent(in)                 :: label
+    complex(kind=8), dimension(1:4)              :: z
+    integer                                      :: code, k
+    logical                                      :: roots_ok
+
+    call QuarticRoots(a, z, code)
+    call Assert_True((code == 31), 'Collisions: quartic ' // label // ' has four real roots')
+    roots_ok = .true.
+    do k = 1, 4
+      if (abs(z(k) - expect(k)) > 1.0d-8) roots_ok = .false.
+    end do
+    call Assert_True(roots_ok, 'Collisions: quartic ' // label // ' roots in ascending order')
+  end subroutine Check_Quartic_Ascending
 
   !-----------------------------------------------------------------------------
   ! Unit tests for Cuba_Integrate in mod_cuba_integration.

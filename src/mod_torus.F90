@@ -721,6 +721,7 @@ subroutine Do_Field_Emission_Torus_simple(step)
     !integer                          :: sec, sec_b
     integer                          :: s
     integer                          :: nrElecEmit
+    logical                          :: report_progress
     double precision, dimension(1:3) :: par_pos, par_vel, old_pos
     !logical                          :: to_pause = .false.
   
@@ -729,7 +730,12 @@ subroutine Do_Field_Emission_Torus_simple(step)
     ! Check if the step is 10%, 20%, 30%, 40%, 50%, 60%, 70%, 80%, 90% or 100% of the total steps
     ! Guard the divisor: for steps < 10 the integer division steps/10 is 0 and
     ! mod() by it raises SIGFPE. Progress reporting is simply skipped in that case.
-    if (steps >= 10 .and. mod(step, steps/10) == 0) then
+    ! Two separate tests: Fortran does not guarantee short-circuit evaluation
+    ! of .and., so 'steps >= 10 .and. mod(step, steps/10) == 0' may still
+    ! evaluate the mod() by zero.
+    report_progress = .false.
+    if (steps >= 10) report_progress = (mod(step, steps/10) == 0)
+    if (report_progress) then
       per = nint(dble(step)/dble(steps)*100.0d0) ! Calculate the percentage of the simulation
       !print *, 'Step = ', step
       !print *, 'Percentage = ', per, '%'
