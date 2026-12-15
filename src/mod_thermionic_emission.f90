@@ -4,14 +4,14 @@
 ! 05.04.13                                  !
 !-------------------------------------------!
 
-Module mod_thermionic_emission
+module mod_thermionic_emission
   use mod_global
   use mod_verlet
   use mod_pair
   implicit none
 
-  PRIVATE
-  PUBLIC :: Init_Thermionic_Emission, Clean_Up_Thermionic_Emission, Richardson_Dushman
+  private
+  public :: Init_Thermionic_Emission, Clean_Up_Thermionic_Emission, Richardson_Dushman
 
   ! ----------------------------------------------------------------------------
   ! Variables
@@ -35,7 +35,7 @@ Module mod_thermionic_emission
 
   double precision, dimension(1:3)   :: F_avg = 0.0d0
 
-  interface 
+  interface
       ! Interface for the work function submodule
       !double precision module function w_theta_xy(pos, sec)
       !  double precision, intent(in), dimension(1:3) :: pos ! Position on the surface
@@ -104,7 +104,7 @@ contains
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, nrElecEmitAll, &
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmitAll, &
                                                        & nrElec, (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Thermionic_Emission
 

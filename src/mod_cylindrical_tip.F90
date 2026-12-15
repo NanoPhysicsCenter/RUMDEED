@@ -4,7 +4,7 @@
 ! 14.09.23                                   !
 !--------------------------------------------!
 
-Module mod_cylindrical_tip
+module mod_cylindrical_tip
     use mod_global
 #if defined(_OPENMP)
     use omp_lib
@@ -19,8 +19,8 @@ Module mod_cylindrical_tip
 
     implicit none
 
-    PRIVATE
-    PUBLIC :: Init_Cylindrical_Tip, Clean_Up_Cylindrical_Tip
+    private
+    public :: Init_Cylindrical_Tip, Clean_Up_Cylindrical_Tip
 
     ! ----------------------------------------------------------------------------
     ! KD-tree variables
@@ -102,7 +102,7 @@ Module mod_cylindrical_tip
 
     ! Second Fowler-Nodheim constant in units [ eV^{-3/2} V m^{-1} ]
     double precision, parameter :: b_FN = -4.0d0/(3.0d0*h_bar) * sqrt(2.0d0*m_0*q_0)
-  
+
     ! Constant used for calculation of the l in v_y and t_y.
     ! The units are [ eV^{2} V^{-1} m ]
     ! See Forbes, R. G., & Deane, J. H. (2007, November).
@@ -215,7 +215,7 @@ subroutine Init_Cylindrical_Tip()
     !pos_test(1) = 0.0121*1.0e-3
     !pos_test(2) = 0.0d0
     !pos_test(3) = 0.088*1.0e-3
-    
+
     !vel_test = 0.0d0
 
     !call Add_Particle(pos_test, vel_test, species_elec, 0, 1, -1, sec_top)
@@ -257,9 +257,9 @@ end subroutine Init_Cylindrical_Tip
 !-------------------------------------------!
 ! Create the K-dimensional tree using the kdtree2 module
 subroutine Create_KD_Tree()
-    character (len=*), parameter :: filename_meshdata = "Cyl_mesh_data.txt"
-    character (len=*), parameter :: filename_meshdata_1V = "Cyl_mesh_data_1V.txt"
-    character (len=*), parameter :: filename_imagedata = "image_charge_data.txt"
+    character (len=*), parameter :: filename_meshdata = 'Cyl_mesh_data.txt'
+    character (len=*), parameter :: filename_meshdata_1V = 'Cyl_mesh_data_1V.txt'
+    character (len=*), parameter :: filename_imagedata = 'image_charge_data.txt'
     integer                      :: IFAIL
     character(len=256)           :: iomsg
     integer                      :: ud_meshdata, ud_meshdata_1V, ud_imagedata
@@ -303,7 +303,7 @@ subroutine Create_KD_Tree()
         print *, iomsg
         error stop 1
       end if
-    
+
       ! Convert from mm to m
       kd_mesh(:, k) = kd_mesh(:, k) * 1.0d-3
     end do
@@ -363,7 +363,7 @@ subroutine Create_KD_Tree()
         print *, iomsg
         error stop 1
       end if
-    
+
       ! Convert from mm to m
       kd_mesh_1V(:, k) = kd_mesh_1V(:, k) * 1.0d-3
     end do
@@ -460,12 +460,12 @@ subroutine Create_KD_Tree()
       !print *, 'kd_image_three_data(k) = ', kd_image_three_data(k)
 
       !print *, ''
-      
+
       ! Convert from mm to m
       kd_image_elec_pos(:, k)  = kd_image_elec_pos(:, k)  * 1.0d-3
       kd_image_one_pos(:, k)   = kd_image_one_pos(:, k)   * 1.0d-3
       kd_image_two_pos(:, k)   = kd_image_two_pos(:, k)   * 1.0d-3
-      kd_image_three_pos(:, k) = kd_image_three_pos(:, k) * 1.0d-3      
+      kd_image_three_pos(:, k) = kd_image_three_pos(:, k) * 1.0d-3
       kd_image_four_pos(:, k)  = kd_image_four_pos(:, k)  * 1.0d-3
       kd_image_five_pos(:, k)  = kd_image_five_pos(:, k)  * 1.0d-3
     end do
@@ -511,7 +511,7 @@ function field_E_cylinder(pos_xyz, org_pos, is_surface) result(field_E)
 
     ! Normalize the weights
     w = w / sum(w)
-    
+
     ! Calculate the interpolated electric field
     field_E = 0.0d0
     do k = 1, nn
@@ -551,7 +551,7 @@ function E_zunit_cylinder(pos) result(E_zunit)
 
     ! Normalize the weights
     w = w / sum(w)
-    
+
     ! Calculate the interpolated electric field
     E_zunit = 0.0d0
     do k = 1, nn
@@ -703,7 +703,7 @@ subroutine Do_Field_Emission_Cylinder(step)
         ! Get the position of the particle
         ! ndim_in, F_out, F_norm_out, pos_xyz_out, sec_out
         call Metropolis_Hastings_cyl_tip(N_MH_step, F, F_norm, par_pos, sec, n_vec)
-  
+
         ! Check if the field is favorable for emission or not
         if (F_norm >= 0.0d0) then
           D_f = -huge(1.0d0)
@@ -774,7 +774,7 @@ subroutine Do_Field_Emission_Cylinder(step)
         cought_stop_signal = .true.
       end if
 
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, nrElecEmit, nrElec, &
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmit, nrElec, &
                                                        & (nrEmitted_emitters(i), i = 1, nrEmit)
 end subroutine Do_Field_Emission_Cylinder
 
@@ -819,7 +819,7 @@ subroutine Do_Field_Emission_Cylinder_simple(step)
     !print *, 'Calling Calc_E_top_cyl'
     !call Calc_E_corner_cyl(per)
 
-    
+
     call Calc_E_cyl(per)
     call Calc_E_circle_cyl(per)
   end if
@@ -863,7 +863,7 @@ subroutine Do_Field_Emission_Cylinder_simple(step)
     !   cought_stop_signal = .true.
     ! end if
 
-  write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, nrElecEmit, nrElec, &
+  write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmit, nrElec, &
                                                      & (nrEmitted_emitters(i), i = 1, nrEmit)
 end subroutine Do_Field_Emission_Cylinder_simple
 
@@ -949,7 +949,7 @@ subroutine Metropolis_Hastings_cyl_tip(ndim_in, F_out, F_norm_out, pos_xyz_out, 
             ! Update the electric field
             F_cur = F_new
             F_norm_cur = F_norm_new
-            
+
             !write (unit=ud_mh, iostat=IFAIL) cur_time, pos_xyz_cur/length_scale, sec_cur, pos_cur
         else
             ! Reject the jump
@@ -1261,7 +1261,7 @@ end subroutine Jump_MH
 subroutine Jump_MH_Top(pos_cur, pos_new)
     ! Input variables
     double precision, dimension(1:3), intent(in) :: pos_cur
-    
+
     ! Output variables
     double precision, dimension(1:3), intent(out) :: pos_new
 
@@ -1283,7 +1283,7 @@ subroutine Check_Boundary_Top(pos_new, sec_new)
     ! Input/output variables
     double precision, dimension(1:3), intent(inout) :: pos_new
     integer, intent(inout)                          :: sec_new
-    
+
     ! Local variables
     double precision                 :: r2
     double precision                 :: phi_new, theta_new
@@ -1319,7 +1319,7 @@ subroutine Check_Boundary_Top(pos_new, sec_new)
 
         ! Vector from the center inside of the torus to the point
         p_vec = pos_new - p_c
-        
+
         ! Find the angle this vector makes with the xy-plane
         ! This is the same theta angle as in the toroidal coordinates
         theta_new = atan2(p_vec(3), sqrt(p_vec(1)**2 + p_vec(2)**2))
@@ -1338,7 +1338,7 @@ end subroutine Check_Boundary_Top
 subroutine Jump_MH_Side(pos_cur, pos_new)
     ! Input variables
     double precision, dimension(1:3), intent(in) :: pos_cur
-    
+
     ! Output variables
     double precision, dimension(1:3), intent(out) :: pos_new
 
@@ -1385,7 +1385,7 @@ subroutine Check_Boundary_Side(pos_new, sec_new)
 
         ! Vector from the center inside of the torus to the point
         p_vec = pos_new - p_c
-        
+
         ! Find the angle this vector makes with the xy-plane
         ! This is the same theta angle as in the toroidal coordinates
         theta_new = atan2(p_vec(3), sqrt(p_vec(1)**2 + p_vec(2)**2))
@@ -1419,7 +1419,7 @@ end subroutine Check_Boundary_Side
 subroutine Jump_MH_Corner(pos_cur, pos_new)
     ! Input variables
     double precision, dimension(1:3), intent(in) :: pos_cur
-    
+
     ! Output variables
     double precision, dimension(1:3), intent(out) :: pos_new
 
@@ -2134,9 +2134,9 @@ subroutine Do_Surface_Integration(N_sup)
 
         ! Jacobian of the transformation from the hypercube
         jacobian = par_pos_org(1)*range(1)*range(2) ! dx dy = r dr dphi
-        
+
         !ff(1) = 1.0d0 ! Integrand results debug
-        
+
         ! ! Check if the point is inside the circle on the top surface
         ! if ((scaledx(1)**2 + scaledx(2)**2) <= ((radius_cyl-radius_cor)/length_scale)**2) then
         !     ff(1) = 1.0d0
@@ -2232,7 +2232,7 @@ subroutine Do_Surface_Integration(N_sup)
       !pause
     end if
 
-    ! We multiply with the jacobian because Cuba does the 
+    ! We multiply with the jacobian because Cuba does the
     ! integration over the hybercube, i.e. from 0 to 1.
     ff(1) = jacobian*ff(1)
     !if (userdata == sec_corner) then
@@ -2304,9 +2304,9 @@ subroutine Do_Surface_Integration(N_sup)
 
         ! Jacobian of the transformation from the hypercube
         jacobian = par_pos_org(1)*range(1)*range(2) ! dx dy = r dr dphi
-        
+
         !ff(1) = 1.0d0 ! Integrand results debug
-        
+
         ! ! Check if the point is inside the circle on the top surface
         ! if ((scaledx(1)**2 + scaledx(2)**2) <= ((radius_cyl-radius_cor)/length_scale)**2) then
         !     ff(1) = 1.0d0
@@ -2402,7 +2402,7 @@ subroutine Do_Surface_Integration(N_sup)
       !pause
     end if
 
-    ! We multiply with the jacobian because Cuba does the 
+    ! We multiply with the jacobian because Cuba does the
     ! integration over the hybercube, i.e. from 0 to 1.
     ff(1) = jacobian*ff(1)
     !if (userdata == sec_corner) then
@@ -2456,7 +2456,7 @@ subroutine Calc_E_circle_cyl(per)
     p_cyl_around(:, k) = p(:)
     len_cyl_around(k) = phi
 
-    E_vec = field_E_cylinder(p) ! Vacuum field 
+    E_vec = field_E_cylinder(p) ! Vacuum field
     E_vec_image = Calc_Field_at(p) ! Total field
     ! Store data in array
     data_cyl_around(1, :, k) = E_vec_image ! Total field
@@ -2469,9 +2469,9 @@ subroutine Calc_E_circle_cyl(per)
 
   ! If per variable is present, then append the percentage to the file name
   if (present(per)) then
-    write(filename_cyl_circle, '(a17, i0, a3)') "out/cyl_E_circle_", per, ".dt"
+    write(filename_cyl_circle, '(a17, i0, a3)') 'out/cyl_E_circle_', per, '.dt'
   else
-    filename_cyl_circle = "out/cyl_E_circle.dt"
+    filename_cyl_circle = 'out/cyl_E_circle.dt'
   end if
 
   open(newunit=ud_cyl_around, iostat=IFAIL, file=filename_cyl_circle, status='REPLACE', action='WRITE')
@@ -2567,11 +2567,11 @@ subroutine Calc_E_edge_cyl(per)
     print *, 'Opening data files'
     ! If per variable is present, then append the percentage to the file name
     if (present(per)) then
-      write(filename_cyl_side_left, '(a, i3, a)') "out/cyl_side_left_", per, ".dt"
-      write(filename_cyl_side_right, '(a, i3, a)') "out/cyl_side_right_", per, ".dt"
+      write(filename_cyl_side_left, '(a, i3, a)') 'out/cyl_side_left_', per, '.dt'
+      write(filename_cyl_side_right, '(a, i3, a)') 'out/cyl_side_right_', per, '.dt'
     else
-      filename_cyl_side_left = "out/cyl_side_left.dt"
-      filename_cyl_side_right = "out/cyl_side_right.dt"
+      filename_cyl_side_left = 'out/cyl_side_left.dt'
+      filename_cyl_side_right = 'out/cyl_side_right.dt'
     end if
 
     open(newunit=ud_cyl_side_left, iostat=IFAIL, file=filename_cyl_side_left, status='REPLACE', action='WRITE')
@@ -2620,7 +2620,7 @@ subroutine Calc_E_corner_cyl(per)
     real(kdkind), dimension(1:3) :: p, E_vec, E_vec_image
     double precision :: phi, theta, rho
     integer :: ud_cyl_corner_left, ud_cyl_corner_right, IFAIL
-    
+
     character (len=100) :: filename_cyl_corner_left
     character (len=100) :: filename_cyl_corner_right
 
@@ -2676,11 +2676,11 @@ subroutine Calc_E_corner_cyl(per)
     ! Open data files
     ! If per variable is present, then append the percentage to the file name
     if (present(per)) then
-      write(filename_cyl_corner_left, '(a, i3, a)') "out/cyl_corner_left_", per, ".dt"
-      write(filename_cyl_corner_right, '(a, i3, a)') "out/cyl_corner_right_", per, ".dt"
+      write(filename_cyl_corner_left, '(a, i3, a)') 'out/cyl_corner_left_', per, '.dt'
+      write(filename_cyl_corner_right, '(a, i3, a)') 'out/cyl_corner_right_', per, '.dt'
     else
-      filename_cyl_corner_left = "out/cyl_corner_left.dt"
-      filename_cyl_corner_right = "out/cyl_corner_right.dt"
+      filename_cyl_corner_left = 'out/cyl_corner_left.dt'
+      filename_cyl_corner_right = 'out/cyl_corner_right.dt'
     end if
 
     open(newunit=ud_cyl_corner_left, iostat=IFAIL, file=filename_cyl_corner_left, status='REPLACE', action='WRITE')
@@ -2778,11 +2778,11 @@ subroutine Calc_E_top_cyl(per)
     ! Open data files
     ! If per variable is present, then append the percentage to the file name
     if (present(per)) then
-      write(filename_cyl_top_left, '(a, i3, a)') "out/cyl_top_left_", per, ".dt"
-      write(filename_cyl_top_right, '(a, i3, a)') "out/cyl_top_right_", per, ".dt"
+      write(filename_cyl_top_left, '(a, i3, a)') 'out/cyl_top_left_', per, '.dt'
+      write(filename_cyl_top_right, '(a, i3, a)') 'out/cyl_top_right_', per, '.dt'
     else
-      filename_cyl_top_left = "out/cyl_top_left.dt"
-      filename_cyl_top_right = "out/cyl_top_right.dt"
+      filename_cyl_top_left = 'out/cyl_top_left.dt'
+      filename_cyl_top_right = 'out/cyl_top_right.dt'
     end if
 
     open(newunit=ud_cyl_top_left, iostat=IFAIL, file=filename_cyl_top_left, status='REPLACE', action='WRITE')
@@ -2870,7 +2870,7 @@ subroutine Calc_E_cyl(per)
         data_cyl(2, :, i+N_p) = field_E_cylinder(p_cyl(:, i+N_p))
         data_cyl(3, :, i+N_p) = Calc_Field_at(p_cyl(:, i+N_p)) - data_cyl(2, :, i+N_p)
     end do
-    
+
     ! Calculate the electric field along the top of the cylinder in continuation of the left corner
     do i = 1, N_p
         ! Top from -(radius_cyl - radius_cor) to +(radius_cyl - radius_cor)
@@ -2896,7 +2896,7 @@ subroutine Calc_E_cyl(per)
         len_cyl(i+3*N_p) = len_cyl(i-1+3*N_p) + sqrt((p_cyl(1, i+3*N_p) - p_cyl(1, i-1+3*N_p))**2 + &
                                                      (p_cyl(2, i+3*N_p) - p_cyl(2, i-1+3*N_p))**2 + &
                                                      (p_cyl(3, i+3*N_p) - p_cyl(3, i-1+3*N_p))**2)
-        
+
         data_cyl(1, :, i+3*N_p) = Calc_Field_at(p_cyl(:, i+3*N_p))
         data_cyl(2, :, i+3*N_p) = field_E_cylinder(p_cyl(:, i+3*N_p))
         data_cyl(3, :, i+3*N_p) = Calc_Field_at(p_cyl(:, i+3*N_p)) - data_cyl(2, :, i+3*N_p)
@@ -2917,9 +2917,9 @@ subroutine Calc_E_cyl(per)
     end do
 
     if (present(per)) then
-      write(filename_cyl, '(a10, i0, a3)') "out/cyl_E_", per, ".dt"
+      write(filename_cyl, '(a10, i0, a3)') 'out/cyl_E_', per, '.dt'
     else
-      filename_cyl = "out/cyl_E.dt"
+      filename_cyl = 'out/cyl_E.dt'
     end if
 
     ! Open data file
@@ -2940,7 +2940,7 @@ subroutine Calc_E_cyl(per)
     deallocate(data_cyl)
     deallocate(p_cyl)
     deallocate(len_cyl)
-    
+
 end subroutine Calc_E_cyl
 
 end module mod_cylindrical_tip

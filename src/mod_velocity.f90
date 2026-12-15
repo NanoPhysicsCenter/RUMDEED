@@ -12,14 +12,14 @@ integer, parameter :: VELOCITY_ZERO   = 1
 integer, parameter :: VELOCITY_MB     = 2
 integer, parameter :: VELOCITY_PHOTON = 3
 
-PRIVATE
-PUBLIC Init_Emission_Velocity, VELOCITY_ZERO, VELOCITY_MB, VELOCITY_PHOTON
+private
+public Init_Emission_Velocity, VELOCITY_ZERO, VELOCITY_MB, VELOCITY_PHOTON
 
 contains
 
     subroutine Init_Emission_Velocity(VELOCITY_MODE)
         integer, intent(in) :: VELOCITY_MODE
-        SELECT CASE (VELOCITY_MODE)
+        select case (VELOCITY_MODE)
         case(VELOCITY_ZERO)
             ptr_Get_Emission_Velocity => Get_Zero_Velocity
             print '(a)', 'RUMDEED: Using zero inital velocity'
@@ -29,11 +29,11 @@ contains
         case(VELOCITY_PHOTON)
             ptr_Get_Emission_Velocity => Get_Photon_Velocity
             print '(a)', 'RUMDEED: Using photon energy'
-        case DEFAULT
+        case default
             print '(a)', 'RUMDEED: ERROR UNKNOWN VELOCITY MODEL'
             print *, VELOCITY_MODE
             stop
-        END SELECT
+        end select
     end subroutine Init_Emission_Velocity
 
     ! ----------------------------------------------------------------------------
@@ -47,7 +47,7 @@ contains
     ! ----------------------------------------------------------------------------
     ! Generate velocity from a Maxwell-Boltzmann distribution.
     ! https://en.wikipedia.org/wiki/Maxwell%E2%80%93Boltzmann_distribution#Distribution_for_the_velocity_vector
-    ! 
+    !
     ! Maxwell-Boltzmann velocity distribution is basically a normal distribution for each velocity component with
     ! zero mean and standard deviation \sqrt{k_b T / m}.
     function Get_MB_Velocity()

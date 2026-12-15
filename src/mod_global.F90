@@ -66,7 +66,7 @@ module mod_global
   double precision, parameter :: N_bind = 15.581d0 ! Nitrogen binding energy (NIST)
   double precision, parameter :: Z_eff = sqrt(N_bind*N_n**2/Ryd) ! Effective charge of N2- ion
   double precision, parameter :: Z_eff2 = Z_eff**2 ! Effective charge of N2- ion squared
-  
+
   ! ----------------------------------------------------------------------------
   ! Define scales used when reading and writing data
   double precision, parameter :: length_scale = 1.0d-9 ! Length scale (1 nanometer)
@@ -383,9 +383,9 @@ module mod_global
 
   ! ----------------------------------------------------------------------------
   ! Other stuff
-  logical            :: write_ramo_sec = .False. ! Write out the ramo current for each section.
-  logical            :: write_position_file = .False. ! Write data to the particle position information.
-  logical            :: write_recombination_file = .False.
+  logical            :: write_ramo_sec = .false. ! Write out the ramo current for each section.
+  logical            :: write_position_file = .false. ! Write data to the particle position information.
+  logical            :: write_recombination_file = .false.
   logical            :: write_particle_data_file = .false.
   logical            :: write_electron_data_file = .false.
   logical            :: write_ion_data_file = .false.
@@ -395,7 +395,7 @@ module mod_global
   integer            :: sample_elec_rate = 500
 
   logical :: two_time_step = .false.
-     
+
   ! Laplace solver
   logical            :: use_polarso = .false., write_field_files = .false.
   double precision, dimension(3) :: polarso_dim, polarso_pos
@@ -466,7 +466,7 @@ module mod_global
 
   ! Units tests
   double precision, parameter :: tolerance_rel = 0.02d0 ! 2% relative error tolerance
-  double precision, parameter :: tolerance_abs = 1.0d-6 ! absolute error tolerance 
+  double precision, parameter :: tolerance_abs = 1.0d-6 ! absolute error tolerance
 
 
   ! ----------------------------------------------------------------------------
@@ -607,7 +607,7 @@ contains
 
     ! A value is infinite if it is neither finite nor NaN.
     isinf = (.not. ieee_is_finite(a)) .and. (.not. ieee_is_nan(a))
-  end
+  end function isinf
 
 ! PGI compiler does not have is isnan function
 #if defined(__PGI)
@@ -648,7 +648,7 @@ function box_muller(mean, std)
   double precision, dimension(1:2), intent(in) :: mean, std
   double precision                             :: w
   double precision, dimension(1:2)             :: x, y
-  
+
   do
    call random_number(x)
 
@@ -657,9 +657,9 @@ function box_muller(mean, std)
 
    if ((w < 1.0d0) .and. (w > 0.0d0)) exit
   end do
-  
+
   y = x*sqrt( (-2.0d0 * log( w ) ) / w )
-  box_muller = y*std + mean 
+  box_muller = y*std + mean
 end function box_muller
 
 ! Random poission variable with mean lambda.
@@ -770,19 +770,19 @@ end function BinarySearch
 ! http://www.davidgsimpson.com/software.html
 !***********************************************************************************************************************************
 
-      SUBROUTINE M55INV (A, AINV, OK_FLAG)
+      subroutine M55INV (A, AINV, OK_FLAG)
 
-      IMPLICIT NONE
+      implicit none
 
-      DOUBLE PRECISION, DIMENSION(5,5), INTENT(IN)  :: A
-      DOUBLE PRECISION, DIMENSION(5,5), INTENT(OUT) :: AINV
-      LOGICAL, INTENT(OUT) :: OK_FLAG
+      double precision, dimension(5,5), intent(in)  :: A
+      double precision, dimension(5,5), intent(out) :: AINV
+      logical, intent(out) :: OK_FLAG
 
-      DOUBLE PRECISION, PARAMETER :: EPS = 1.0D-10
-      DOUBLE PRECISION :: DET, A11, A12, A13, A14, A15, A21, A22, A23, A24, &
+      double precision, parameter :: EPS = 1.0D-10
+      double precision :: DET, A11, A12, A13, A14, A15, A21, A22, A23, A24, &
          A25, A31, A32, A33, A34, A35, A41, A42, A43, A44, A45,   &
          A51, A52, A53, A54, A55
-      DOUBLE PRECISION, DIMENSION(5,5) :: COFACTOR
+      double precision, dimension(5,5) :: COFACTOR
 
 
       A11=A(1,1); A12=A(1,2); A13=A(1,3); A14=A(1,4); A15=A(1,5)
@@ -832,11 +832,11 @@ end function BinarySearch
          A13*A22*A31*A44*A55+A12*A23*A31*A44*A55+A13*A21*A32*A44*A55-       &
          A11*A23*A32*A44*A55-A12*A21*A33*A44*A55+A11*A22*A33*A44*A55
 
-      IF (ABS(DET) .LE. EPS) THEN
+      if (ABS(DET) <= EPS) then
          AINV = 0.0D0
-         OK_FLAG = .FALSE.
-         RETURN
-      END IF
+         OK_FLAG = .false.
+         return
+      end if
 
       COFACTOR(1,1) = A25*A34*A43*A52-A24*A35*A43*A52-A25*A33*A44*A52+      &
          A23*A35*A44*A52+A24*A33*A45*A52-A23*A34*A45*A52-A25*A34*A42*A53+   &
@@ -1040,9 +1040,9 @@ end function BinarySearch
 
       AINV = TRANSPOSE(COFACTOR) / DET
 
-      OK_FLAG = .TRUE.
+      OK_FLAG = .true.
 
-      RETURN
+      return
 
-      END SUBROUTINE M55INV
+      end subroutine M55INV
 end module mod_global

@@ -73,7 +73,7 @@ contains
       error stop 1
     end if
 
-    SELECT CASE (WORK_TYPE)
+    select case (WORK_TYPE)
     case (WORK_CHECKBOARD)
       ! Checkerboard work function
       print '(a)', 'RUMDEED: Using checkerboard work function model'
@@ -190,11 +190,11 @@ contains
         vor_sites_x(i) = emitters_pos(1, 1) + vor_sites_x(i)*emitters_dim(1, 1)
         vor_sites_y(i) = emitters_pos(2, 1) + vor_sites_y(i)*emitters_dim(2, 1)
       end do
-    case DEFAULT
+    case default
       print '(a)', 'RUMDEED: ERROR UNKNOWN WORK FUNCTION TYPE'
       print *, WORK_TYPE
       stop
-    END SELECT
+    end select
 
     close(unit=ud_work)
   end subroutine Read_work_function
@@ -232,7 +232,7 @@ contains
 
     ! Call the function set in Read_work_function
     w_theta_xy = ptr_Work_fun(pos, emit, sec)
-   
+
     !w_theta_xy = w_theta_triangle(pos, sec)
     !w_theta_xy = w_theta_checkerboard(pos, sec)
     !w_theta_xy = w_theta_checkerboard_2x2(pos, sec)
@@ -448,7 +448,7 @@ contains
         w_theta_checkerboard = 2.5
       else
         w_theta_checkerboard = 2.0
-      endif
+      end if
 
       if (present(sec) .eqv. .true.) then
         sec = 1
@@ -486,7 +486,7 @@ contains
           pos_scaled(1:2) = (pos(1:2) - emitters_pos(1:2, emit)) / emitters_dim(1:2, emit) ! Circle
         case (EMIT_RING)
           pos_scaled(1:2) = (pos(1:2) - emitters_pos(1:2, emit)) / (2.0d0 * emitters_dim(1:2, emit))
-        case DEFAULT
+        case default
           ! This select used to have no default, so for any other emitter type
           ! (including the 0 the emitter array holds when EMITTERS_TYPE is
           ! missing from the input file) pos_scaled was left undefined, and both
@@ -505,10 +505,10 @@ contains
           end if
           return
       end select
-      
+
       x = pos_scaled(1)
       y = pos_scaled(2)
-      
+
       ! Calculate the position in the matrix
       x_i = floor(x/x_len) + 1
       y_i = floor(y/y_len) + 1
@@ -524,7 +524,7 @@ contains
       else if (y_i < 1) then
         y_i = 1
       end if
-      
+
       ! Return the section on the emitter
       ! The numbering scheme is,
       ! |----|----|----|
@@ -539,7 +539,7 @@ contains
 
       ! Reverse the y-direction in the array
       y_i = y_num - y_i + 1
-      
+
       ! if (present(sec) .eqv. .true.) then
       !   if (abs(w_theta_arr(y_i, x_i) - 2.00d0) < 1.0E-6) then
       !     sec = 1
@@ -553,7 +553,7 @@ contains
     end if
 
   end function w_theta_checkerboard
-  
+
   double precision function w_theta_checkerboard_2x2(pos, emit, sec)
     double precision, intent(in), dimension(1:3) :: pos
     integer, intent(in)                          :: emit
@@ -645,7 +645,7 @@ contains
     double precision, dimension(1:3) :: pos ! Test point
     integer                          :: sec
     double precision                 :: res
-    
+
     ! Set to true and then fail it later if necessary
     unit_test_voronoi = .true.
 
@@ -654,7 +654,7 @@ contains
 
     ! Set number of sites
     num_vor_sites = 9
-    
+
     ! Allocate variables
     allocate(vor_sites_x(1:num_vor_sites))
     allocate(vor_sites_y(1:num_vor_sites))

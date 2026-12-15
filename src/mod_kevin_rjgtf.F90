@@ -5,8 +5,8 @@ module mod_kevin_rjgtf
 !use mod_global
 
 implicit none
-PRIVATE
-PUBLIC :: Get_Kevin_Jgtf
+private
+public :: Get_Kevin_Jgtf
 
 !Source: http://physics.nist.gov/constants
 ! (converted from MKSA)
@@ -65,7 +65,7 @@ double precision function RNns(n,s)
   sn = -x*(0.10593434d0*x + 0.35506593d0)
   sd = -y*(0.10593434d0*y + 0.35506593d0)
   z = (n-1.0d0)*s
-  if(abs(z) .gt. 0.001d0) then
+  if(abs(z) > 0.001d0) then
       sng = (n**2 + 1.0d0)*((n**2)*exp(-s) - &
       &     exp(-n*s))/(n**2 - 1.0d0)
   else
@@ -126,7 +126,7 @@ double precision function BetaE(Phi,Chem,Field,E)
 
   return
 !––––––––––––––––––––––––––––––––––––––––––––––––-
-end
+end function BetaE
 
 double precision function RJgtf(Phi,Chem,Fld,Tmp)
 !Internal Units: eV-nm-fs-q
@@ -151,10 +151,10 @@ double precision function RJgtf(Phi,Chem,Fld,Tmp)
   Tmax = (rhbar*Fld/(pi*rkb)) *sqrt(1.0d0/(y*rmo*Phi))
 
   ! Three regimes:
-  if(Tmp.le.Tmin) then !Field Emission Regime
+  if(Tmp<=Tmin) then !Field Emission Regime
     s = Qmu
     rn = betaT/Bfmu
-  else if(Tmp.gt.Tmax) then !Thermal Emission Regime
+  else if(Tmp>Tmax) then !Thermal Emission Regime
     s = Bfmphi*Phix
     rn = betaT/BFmphi
   else !Intermediate Regime

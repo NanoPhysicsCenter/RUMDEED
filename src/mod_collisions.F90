@@ -157,7 +157,7 @@ subroutine Do_Discrete_Recombination_ots(step,nrRecombinations)
   integer                           ::  i, j
 
   nrRecombinations = 0
-  
+
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(i,j,elec_cur_pos, elec_cur_vel, elec_cur_acc, elec_next_pos, rel_pos, cur_dist2) &
   !$OMP& PRIVATE(ion_cur_pos, atom_cur_pos, atom_cur_vel) &
@@ -185,7 +185,7 @@ subroutine Do_Discrete_Recombination_ots(step,nrRecombinations)
 
       ! Fetch electron data
       elec_cur_pos = particles_cur_pos(:,j)
-      elec_cur_vel = particles_cur_vel(:,j) 
+      elec_cur_vel = particles_cur_vel(:,j)
       elec_cur_acc = particles_cur_accel(:,j)
       elec_cur_speed = norm2(elec_cur_vel)
 
@@ -196,7 +196,7 @@ subroutine Do_Discrete_Recombination_ots(step,nrRecombinations)
       recom_rad2 = recom_rad**2
 
       ! print*, 'Recombination radius = ', recom_rad
-    
+
       coll_happens = .false.
 
       if (cur_dist2 <= recom_rad2) then
@@ -311,7 +311,7 @@ subroutine Do_Discrete_Recombination_tts(step,nrRecombinations)
   integer                           ::  i, j, k, l
 
   nrRecombinations = 0
-  
+
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(i,j,k,l,elec_cur_pos, elec_cur_vel, elec_cur_acc, elec_next_pos, rel_pos, cur_dist2) &
   !$OMP& PRIVATE(ion_cur_pos, atom_cur_pos, atom_cur_vel) &
@@ -341,7 +341,7 @@ subroutine Do_Discrete_Recombination_tts(step,nrRecombinations)
 
       ! Fetch electron data
       elec_cur_pos = particles_cur_pos(:,j)
-      elec_cur_vel = particles_cur_vel(:,j) 
+      elec_cur_vel = particles_cur_vel(:,j)
       elec_cur_acc = particles_cur_accel(:,j)
       elec_cur_speed = norm2(elec_cur_vel)
 
@@ -352,7 +352,7 @@ subroutine Do_Discrete_Recombination_tts(step,nrRecombinations)
       recom_rad2 = recom_rad**2
 
       ! print*, 'Recombination radius = ', recom_rad
-    
+
       coll_happens = .false.
 
       if (cur_dist2 <= recom_rad2) then
@@ -508,7 +508,7 @@ subroutine Do_Continuous_Ionization_ots_old(step, nrIonizations, nrCollisions)
             if (rnd < alpha) then
 
               !---------------------------------------------
-              ! Check if the collision ionizes the N2 or not  
+              ! Check if the collision ionizes the N2 or not
               cross_ion = particles_ion_cross_sec(i)
 
               alpha = cross_ion/cross_tot
@@ -536,7 +536,7 @@ subroutine Do_Continuous_Ionization_ots_old(step, nrIonizations, nrCollisions)
                 inSpeed = elec_cur_speed
                 outSpeed = norm2(particles_cur_vel(:,i))
 
-                ! --------------------- Ejected electron ---------------------   
+                ! --------------------- Ejected electron ---------------------
                 ! New position
                 call random_number(ejec_elec_pos)
                 ejec_elec_pos = ejec_elec_pos - 0.5d0
@@ -614,7 +614,7 @@ subroutine Do_Continuous_Ionization_ots(step,nrCollisions,nrIonizations)
   !$OMP& PRIVATE(i,elec_cur_pos,elec_prev_pos,elec_cur_vel,direct_vec,ejec_elec_pos,ejec_elec_vel,ion_pos,ion_vel) &
   !$OMP& PRIVATE(elec_energy,elec_cur_path,elec_cur_speed,newID,ionID,newSlot,E1,E2,collE,ejecE,inSpeed,outSpeed,newSpeed) &
   !$OMP& PRIVATE(cross_tot,cross_ion,mean_path,rnd,alpha) &
-  !$OMP& SHARED(nrPart,particles_elec_pointer,particles_species,particles_mask) &	
+  !$OMP& SHARED(nrPart,particles_elec_pointer,particles_species,particles_mask) &
   !$OMP& SHARED(particles_cur_pos,particles_prev_pos,particles_cur_vel) &
   !$OMP& SHARED(particles_cur_energy,particles_ion_cross_sec,particles_tot_cross_sec,nrID,step) &
   !$OMP& SHARED(n_d,ion_life_time,particles_emitter,emitters_dim) &
@@ -648,11 +648,11 @@ subroutine Do_Continuous_Ionization_ots(step,nrCollisions,nrIonizations)
         if (rnd < alpha) then
 
           !---------------------------------------------
-          ! Check if the collision ionizes the N2 or not  
+          ! Check if the collision ionizes the N2 or not
           cross_ion = particles_ion_cross_sec(i)
-          
+
           alpha = cross_ion/cross_tot
-          
+
           call random_number(rnd)
           if (rnd < alpha) then ! Check if we ionize or not
 
@@ -675,8 +675,8 @@ subroutine Do_Continuous_Ionization_ots(step,nrCollisions,nrIonizations)
             ! Some variables for the file
             inSpeed = elec_cur_speed
             outSpeed = norm2(particles_cur_vel(:,i))
-            
-            ! --------------------- Ejected electron ---------------------   
+
+            ! --------------------- Ejected electron ---------------------
             ! New position
             call random_number(ejec_elec_pos)
             ejec_elec_pos = 2.0d0*(ejec_elec_pos - 0.5d0) ! allow negative_values
@@ -759,7 +759,7 @@ subroutine Do_Continuous_Ionization_tts(step,nrCollisions,nrIonizations)
   !$OMP& PRIVATE(k,i,elec_cur_pos,elec_prev_pos,elec_cur_vel,direct_vec,ejec_elec_pos,ejec_elec_vel,ion_pos,ion_vel) &
   !$OMP& PRIVATE(elec_energy,elec_cur_path,elec_cur_speed,newID,ionID,newSlot,E1,E2,collE,ejecE,inSpeed,outSpeed,newSpeed) &
   !$OMP& PRIVATE(cross_tot,cross_ion,mean_path,rnd,alpha) &
-  !$OMP& SHARED(nrPart,nrElec,particles_elec_pointer,particles_species,particles_mask) &	
+  !$OMP& SHARED(nrPart,nrElec,particles_elec_pointer,particles_species,particles_mask) &
   !$OMP& SHARED(particles_cur_pos,particles_prev_pos,particles_cur_vel) &
   !$OMP& SHARED(particles_cur_energy,particles_ion_cross_sec,particles_tot_cross_sec,nrID,step) &
   !$OMP& SHARED(n_d,ion_life_time,particles_emitter,emitters_dim) &
@@ -795,11 +795,11 @@ subroutine Do_Continuous_Ionization_tts(step,nrCollisions,nrIonizations)
         if (rnd < alpha) then
 
           !---------------------------------------------
-          ! Check if the collision ionizes the N2 or not  
+          ! Check if the collision ionizes the N2 or not
           cross_ion = particles_ion_cross_sec(i)
-          
+
           alpha = cross_ion/cross_tot
-          
+
           call random_number(rnd)
           if (rnd < alpha) then ! Check if we ionize or not
 
@@ -822,8 +822,8 @@ subroutine Do_Continuous_Ionization_tts(step,nrCollisions,nrIonizations)
             ! Some variables for the file
             inSpeed = elec_cur_speed
             outSpeed = norm2(particles_cur_vel(:,i))
-            
-            ! --------------------- Ejected electron ---------------------   
+
+            ! --------------------- Ejected electron ---------------------
             ! New position
             call random_number(ejec_elec_pos)
             ejec_elec_pos = 2.0d0*(ejec_elec_pos - 0.5d0) ! allow negative_values
@@ -925,14 +925,14 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
     elec: do j = 1,nrPart
 
       if ((particles_species(j) /= species_elec) .or. (particles_mask(j) .eqv. .false.)) cycle elec
-        
+
       ! Fetch electron data
       elec_cur_pos = particles_cur_pos(:,j)
       elec_cur_vel = particles_cur_vel(:,j)
       elec_cur_acc = particles_cur_accel(:,j)
       elec_cur_speed = norm2(elec_cur_vel)
       elec_energy = particles_cur_energy(j)
-      
+
       relative_pos = elec_cur_pos - atom_cur_pos
       cur_dist2 = dot_product(relative_pos,relative_pos)
 
@@ -941,7 +941,7 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
         ! print *, 'Ionization energy reached'
         ion_rad = particles_ion_cross_rad(j)
         ion_rad2 = ion_rad**2
-        ! print *, 'Ionization radius = ', ion_rad 
+        ! print *, 'Ionization radius = ', ion_rad
 
         ionization = .false.
 
@@ -1134,14 +1134,14 @@ subroutine Do_Discrete_Ionization_tts(step,nrIonizations)
       j = particles_elec_pointer(l)
 
       if (particles_mask(j) .eqv. .false.) cycle elec
-        
+
       ! Fetch electron data
       elec_cur_pos = particles_cur_pos(:,j)
       elec_cur_vel = particles_cur_vel(:,j)
       elec_cur_acc = particles_cur_accel(:,j)
       elec_cur_speed = norm2(elec_cur_vel)
       elec_energy = particles_cur_energy(j)
-      
+
       relative_pos = elec_cur_pos - atom_cur_pos
       cur_dist2 = dot_product(relative_pos,relative_pos)
 
@@ -1177,7 +1177,7 @@ subroutine Do_Discrete_Ionization_tts(step,nrIonizations)
             t3_i = root3%im
             t4_r = root4%re
             t4_i = root4%im
-            
+
             ! Real roots have exactly zero imaginary part (see the
             ! one-time-step version for why a tolerance here is wrong).
             if ((t1_i == 0) .and. (t1_r > 0) .and. (t1_r <= time_step)) then
@@ -1197,7 +1197,7 @@ subroutine Do_Discrete_Ionization_tts(step,nrIonizations)
           end if
         end if
 
-      
+
         ! Do ionization
         if (ionization .eqv. .true.) then
           ! Some data for the file
@@ -1309,7 +1309,7 @@ subroutine Do_Discrete_Ionization_old(step,nrIonizations)
   integer                           ::  i,k
   double precision                  ::  rnd
 
-  
+
   nrIonizations = 0
   if (nrElec == 0) return
   !$OMP PARALLEL DO DEFAULT(NONE) &
@@ -1327,18 +1327,18 @@ subroutine Do_Discrete_Ionization_old(step,nrIonizations)
   do i = 1,nrPart
     if ((particles_species(i) == species_atom) .and. (particles_mask(i) .eqv. .true.)) then
       atom_cur_pos = particles_cur_pos(:,i)
-      
+
       ! Go through all particles to find electrons
       do k = 1,nrPart
         if ((particles_species(k) == species_elec) .and. (particles_mask(k) .eqv. .true.)) then
-          
+
           ! Fetch electron data
           elec_cur_pos = particles_cur_pos(:,k)
           elec_cur_vel = particles_cur_vel(:,k)
           elec_cur_acc = particles_cur_accel(:,k)
           elec_cur_speed = norm2(elec_cur_vel)
           elec_energy = particles_cur_energy(k)
-          
+
           relative_pos = elec_cur_pos - atom_cur_pos
           cur_dist2 = dot_product(relative_pos,relative_pos)
 
@@ -1387,8 +1387,8 @@ subroutine Do_Discrete_Ionization_old(step,nrIonizations)
                   else if (t4_i == 0 .and. t4_r > 0 .and. t3_r <= time_step) then
                     ionization = .true.
                     t = t4_r
-                  end if            
-                else if (code == 42) then 
+                  end if
+                else if (code == 42) then
                   if (t1_i == 0 .and. t1_r > 0 .and. t1_r <= time_step) then
                     ionization = .true.
                     t = t1_r
@@ -1405,7 +1405,7 @@ subroutine Do_Discrete_Ionization_old(step,nrIonizations)
               ! Some data for the file
               elec_next_pos = elec_cur_pos + elec_cur_vel*t+0.5d0*elec_cur_acc*t**2
               ionization_dist = norm2(elec_next_pos - atom_cur_pos)
-              
+
               ! --------------------- Energy conservation ---------------------
               E1 = elec_energy ! Starting energy
               E2 = E1 - N_bind ! Energy after ionization
@@ -1425,7 +1425,7 @@ subroutine Do_Discrete_Ionization_old(step,nrIonizations)
               outSpeed = norm2(particles_cur_vel(:,k))
 
               ! --------------------- Ejected electron ---------------------
-              
+
               ! New position
               call random_number(ejec_elec_pos)
               ejec_elec_pos = ejec_elec_pos - 0.5d0
@@ -1575,9 +1575,9 @@ end function Calculate_Kramers_Cross_Section
     double precision                             :: m_factor, rnd, alpha
     double precision                             :: dot_p, len_vec, len_vel
     double precision, dimension(1:3)             :: par_vec
-    integer                                      :: n_tries 
+    integer                                      :: n_tries
 
-    if (T < 100.d0) then
+    if (T < 100.0d0) then
       angle_max = a*100.0d0**b + c
     else
       angle_max = a*T**b + c
@@ -1664,7 +1664,7 @@ end function Calculate_Kramers_Cross_Section
 
 !       d = sqrt( (cur_pos(1) - prev_pos(1))**2 + (cur_pos(2) - prev_pos(2))**2 + (cur_pos(3) - prev_pos(3))**2 )
 !       vel2 = old_vel(1)**2 + old_vel(2)**2 + old_vel(3)**2
-    
+
 !       ! The velocity should be above the minimum velocity we set.
 !       !if ((vel2 > v2_min) .and. (vel2 < v2_max)) then
 !       if (vel2 > v2_min) then
@@ -1723,15 +1723,15 @@ end function Calculate_Kramers_Cross_Section
 !           !mean_actual_avg = mean_actual_avg + d
 
 !           !---------------------------------------------
-!           ! Check if the collision ionizes the N2 or not  
+!           ! Check if the collision ionizes the N2 or not
 !           cross_ion = Find_Cross_ion_data(KE)
-          
+
 !           alpha = cross_ion/cross_tot
 !           !alpha = 0.20d0
 !           ! if (alpha > 1.0d0) then
 !           !   print *, 'WARNING: alpha > 1 in cross section'
 !           ! end if
-          
+
 !           call random_number(rnd)
 !           if (rnd < alpha) then ! Check if we ionize or not
 
@@ -1834,7 +1834,7 @@ end function Calculate_Kramers_Cross_Section
 !     angle = acos(dot_p/(len_vec*len_vel)) * 180.0d0/pi
 
 !     ! Get the acceptance/rejection criteria. We use a folded normal distribution
-!     ! because the angle between two vector is always positive. [0, pi]/[0, 180]. 
+!     ! because the angle between two vector is always positive. [0, pi]/[0, 180].
 !     alpha = folded_normal_dist(mu, sigma, angle) / m_factor
 
 !     call random_number(rnd)
@@ -1873,7 +1873,7 @@ end function Calculate_Kramers_Cross_Section
 !   double precision                             :: m_factor, rnd, alpha
 !   double precision                             :: dot_p, len_vec, len_vel
 !   double precision, dimension(1:3)             :: par_vec
-!   integer                                      :: n_tries 
+!   integer                                      :: n_tries
 
 !   if (T < 100.d0) then
 !     angle_max = a*100.0d0**b + c
@@ -1952,8 +1952,8 @@ end function folded_normal_dist
 subroutine Read_Cross_Section()
   integer                      :: IFAIL, ud_cross, i, n
   character(len=256)           :: iomsg
-  character (len=*), parameter :: filename_tot="N2-tot-cross.txt"
-  character (len=*), parameter :: filename_ion="N2-ion-cross.txt"
+  character (len=*), parameter :: filename_tot='N2-tot-cross.txt'
+  character (len=*), parameter :: filename_ion='N2-ion-cross.txt'
 
   ! Open the file for reading
   open(newunit=ud_cross, iostat=IFAIL, file=filename_tot, status='OLD', action='READ')
@@ -2208,7 +2208,7 @@ subroutine Update_Collision_Data(i)
 
 
   elec_cur_speed2 = norm2(particles_cur_vel(:,i))**2
-  
+
   if (elec_cur_speed2 > elec_max_speed2) then
     elec_energy = 0.5d0*m_0*elec_max_speed2/q_0
   else

@@ -21,7 +21,7 @@ module mod_photo_emission
   ! Variables
   integer, dimension(:), allocatable          :: nrEmitted_emitters
   integer                                     :: posInit
-  logical                                     :: EmitGauss                  = .FALSE.
+  logical                                     :: EmitGauss                  = .false.
   integer                                     :: maxElecEmit                = -1
   integer                                     :: nrEmitted
   integer                                     :: LASER_MODE, PHOTON_MODE, GAUSS_MODE
@@ -41,7 +41,7 @@ module mod_photo_emission
   ! Type of photon initial velocity distribution
   integer, parameter                          :: PHOTON_ZERO      = 1  ! Zero inital velocity
   integer, parameter                          :: PHOTON_WFD       = 2  ! Workfunction dependant velocity
-  ! Gauss pulse 
+  ! Gauss pulse
   integer, parameter                          :: GAUSS_ON         = 1  ! Gauss pulse on
   integer, parameter                          :: GAUSS_OFF        = 2  ! Gauss pulse off
 
@@ -60,7 +60,7 @@ contains
     ! Open the file that contains information about the work function
     open(newunit=ud_laser, iostat=IFAIL, iomsg=iomsg, file='laser', &
       & status='OLD', form='FORMATTED', access='SEQUENTIAL', action='READ')
-      
+
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file laser. ABORTING'
       print *, IFAIL
@@ -82,12 +82,12 @@ contains
       case (GAUSS_ON)
         ! Gaussian pulse
         print '(a)', 'RUMDEED: Using Gaussian pulse model'
-        EmitGauss = .TRUE.
+        EmitGauss = .true.
 
         select case (LASER_MODE)
-          case (LASER_FIXED)    
+          case (LASER_FIXED)
             ptr_Get_Photo_Emission_Energy => Get_Fixed_Laser_Energy
-            print '(a)', 'RUMDEED: Using fixed photon energy' 
+            print '(a)', 'RUMDEED: Using fixed photon energy'
             ! Read mean and std photon energy from the file
             read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) laser_energy, laser_variation
             if (IFAIL /= 0) then
@@ -96,7 +96,7 @@ contains
               print *, iomsg
               error stop 1
             end if
-            ! Read Gaussian parameters from the file (mu, std and Amplitude) 
+            ! Read Gaussian parameters from the file (mu, std and Amplitude)
             read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude
             if (IFAIL /= 0) then
               print '(a)', 'RUMDEED: Failed to read Gaussian pulse parameters from file laser. ABORTING'
@@ -116,7 +116,7 @@ contains
               print *, iomsg
               error stop 1
             end if
-            ! Read Gaussian parameters from the file (mu, std and Amplitude) 
+            ! Read Gaussian parameters from the file (mu, std and Amplitude)
             read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude
             if (IFAIL /= 0) then
               print '(a)', 'RUMDEED: Failed to read Gaussian pulse parameters from file laser. ABORTING'
@@ -126,11 +126,11 @@ contains
             end if
             ! print *, Gauss_pulse_center, Gauss_pulse_width, Gauss_pulse_amplitude, laser_energy, laser_variation
 
-          case DEFAULT
+          case default
             print '(a)', 'RUMDEED: ERROR UNKNOWN LASER MODE'
             print *, LASER_MODE
             stop
-        end select  
+        end select
 
 
       case (GAUSS_OFF)
@@ -141,7 +141,7 @@ contains
         select case (LASER_MODE)
           case (LASER_FIXED)
             ptr_Get_Photo_Emission_Energy => Get_Fixed_Laser_Energy
-            print '(a)', 'RUMDEED: Using fixed laser energy'    
+            print '(a)', 'RUMDEED: Using fixed laser energy'
             ! Read mean and std photon energy from the file
             read(unit=ud_laser, FMT=*, iostat=IFAIL, iomsg=iomsg) laser_energy, laser_variation
             if (IFAIL /= 0) then
@@ -163,13 +163,13 @@ contains
               error stop 1
             end if
 
-          case DEFAULT
+          case default
             print '(a)', 'RUMDEED: ERROR UNKNOWN LASER MODE'
             print *, LASER_MODE
             stop
         end select
 
-      case DEFAULT
+      case default
         print '(a)', 'RUMDEED: ERROR UNKNOWN LASER TYPE'
         print *, LASER_MODE
         stop
@@ -180,7 +180,7 @@ contains
         print '(a)', 'RUMDEED: Using zero initial velocity'
       case (PHOTON_WFD)
         print '(a)', 'RUMDEED: Using work function velocity'
-      case DEFAULT
+      case default
         print '(a)', 'RUMDEED: ERROR UNKNOWN LASER MODE'
         print *, PHOTON_MODE
         stop
@@ -196,7 +196,7 @@ contains
 
     ! Function that checks the boundary conditions for the System
     ptr_Check_Boundary => Check_Boundary_Planar
-    
+
     ! Function for the electric field in the system
     ptr_field_E => field_E_planar
 
@@ -212,7 +212,7 @@ contains
     call Read_work_function()
 
     call Read_laser_parameters()
-    
+
     ! Initial velocity
     !call Init_Emission_Velocity(VELOCITY_ZERO)
 
@@ -269,7 +269,7 @@ contains
       error stop 1
     end if
     print '(a)', 'RUMDEED: Reading spot file'
-    
+
     !num_spots = 3
 
     allocate(spot_pos(1:2, 1:num_spots))
@@ -315,7 +315,7 @@ contains
         exit
       end if
 
-      CALL RANDOM_NUMBER(par_pos(1:2)) ! Gives a random number [0,1]
+      call RANDOM_NUMBER(par_pos(1:2)) ! Gives a random number [0,1]
 
       par_pos(1:2) = emitters_pos(1:2, emit) + emitters_dim(1:2, emit)*par_pos(1:2)
       !par_pos(2) = emitters_pos(2, emit) + emitters_dim(2, emit)*par_pos(2)
@@ -337,7 +337,7 @@ contains
 
           if (field(3) < 0.0d0) then
             par_pos(3) = 1.0d0 * length_scale ! Place above plane
-            
+
             if (PHOTON_MODE == 1) then
               par_vel = 0.0d0
             else if (PHOTON_MODE == 2) then
@@ -345,7 +345,7 @@ contains
               par_vel(1:2) = 0.0d0 ! Set x and y components to zero
               par_vel(3) = sqrt((2.0d0 * ((p_eV - w_theta_xy(par_pos, emit))*q_0))/m_0) ! <-- Newtonian
             else
-              print *, "WARNING: Unknown photon velocity mode!"
+              print *, 'WARNING: Unknown photon velocity mode!'
               cycle ! Skip emission when velocity mode is unknown (par_vel undefined)
             end if
 
@@ -400,10 +400,10 @@ contains
 
     ! Check if we are doing a Gaussian distributed emission
     ! and set the max number of electrons allowed to be emitted if we are
-    if (EmitGauss .eqv. .TRUE.) then
+    if (EmitGauss .eqv. .true.) then
       maxElecEmit = Rand_Poisson( Gauss_Emission(step) )
     end if
-    
+
     !i = 1
 
     ! Loop through all of the emitters
@@ -426,11 +426,11 @@ contains
           !print *, 'Doing spots'
           !call Do_Photo_Emission_Rectangle_Spot(step, i)
           call Do_Photo_Emission_Spot(step, i)
-        
+
         case (EMIT_RING)
           ! print *, 'Doing Ring'
           call Do_Photo_Emission_Ring(step, i)
-          
+
         case default
           print *, 'RUMDEED: ERROR unknown emitter type!!'
           stop
@@ -441,7 +441,7 @@ contains
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, posInit, &
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, posInit, &
     & nrEmitted, nrElec, (nrEmitted_emitters(i), i = 1, nrEmit), maxElecEmit
 
   end subroutine Do_Photo_Emission
@@ -452,7 +452,7 @@ contains
     double precision, dimension(1:3) :: par_pos, par_vel, field
     !double precision                :: r_e, theta_e
     double precision                 :: r_e, r_e2, r2, p_eV, schk_wf, schk_red
-    
+
     ! Get Energy distribution of the photons
     p_eV = ptr_Get_Photo_Emission_Energy()
     par_pos = 0.0d0
@@ -490,10 +490,10 @@ contains
 
       nrTry = nrTry + 1 ! Add one more try
       par_pos(3) = 0.0d0 * length_scale ! Check in plane
-      
+
       ! Schottkey Effect, reduction of workfunction due to electric field
       ! Workfunction_reduction = sqrt ( (electron_charge^3 * electric_fielc)/(4 * pi * epsilon_0) )
-      
+
       if (use_polarso .eqv. .true.) then
         field = PL_Calculate_Field_At(par_pos)
       else
@@ -512,22 +512,22 @@ contains
 
           if (field(3) < 0.0d0) then
             par_pos(3) = 1.0d0 * length_scale ! Place above plane
-                    
+
             if (PHOTON_MODE == 1) then
               par_vel = 0.0d0
             else if (PHOTON_MODE == 2) then
               par_vel(1:2) = 0.0d0 ! Set x and y components to zero
               par_vel(3) = sqrt((2.0d0 * ((p_eV - schk_wf)*q_0))/m_0) ! <-- Newtonian
             else
-              print *, "WARNING: Unknown photon velocity mode!"
+              print *, 'WARNING: Unknown photon velocity mode!'
             end if
 
             ! Escape velocity from image charge partner
-            !par_vel(3) = q_0 / sqrt(8.0d0*pi*epsilon_0*epsilon_r*m_0*par_pos(3)) 
-            
+            !par_vel(3) = q_0 / sqrt(8.0d0*pi*epsilon_0*epsilon_r*m_0*par_pos(3))
+
             ! Speed needed to reach over the gap spacing. Includes image charge partners behind the cathode and annode but not the electric field.
             !par_vel(3) = q_0/(4.0d0*sqrt(pi*epsilon_0*epsilon_r*m_0))*(d-2.0d0*par_pos(3))/sqrt(d*par_pos(3)*(d-par_pos(3)))
-          
+
             call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
 
             if (use_polarso .eqv. .true.) then
@@ -541,7 +541,7 @@ contains
           end if
         end if
       end if
-    
+
     end do
 
     posInit   = posInit   + nrElecEmit
@@ -554,7 +554,7 @@ contains
     double precision, dimension(1:3) :: par_pos, par_vel, field
     !double precision                :: r_e, theta_e
     double precision                 :: oR_e, oR_e2, iR_e, iR_e2, t_e, r2, p_eV, schk_wf, schk_red
-    
+
     ! Get Energy distribution of the photons
     p_eV = ptr_Get_Photo_Emission_Energy()
     par_pos = 0.0d0
@@ -565,7 +565,7 @@ contains
     do while (nrTry <= MAX_EMISSION_TRY)
       ! Check if we have reached the max number of electrons to be emitted,
       ! if we are using Gaussian limited emission.
-      if ((nrElecEmit >= maxElecEmit) .and. (EmitGauss .eqv. .True.)) then
+      if ((nrElecEmit >= maxElecEmit) .and. (EmitGauss .eqv. .true.)) then
        exit
       end if
 
@@ -595,7 +595,7 @@ contains
       oR_e2 = oR_e**2 ! Outer radius of emitter squared
       iR_e2 = iR_e**2 ! Inner radius of emitter squared
       r2 = oR_e2 + 1.0d0 ! Must be larger then r_e2 for the do while loop to run
-      
+
       ! Find a random spot on the cathode.
       do while (r2 > oR_e2 .or. r2 < iR_e2)
         call random_number(par_pos(1:2)) ! Gives a random number [0,1]
@@ -608,11 +608,11 @@ contains
 
       nrTry = nrTry + 1 ! Add one more try
       par_pos(3) = 0.0d0 * length_scale ! Check in plane
-      
+
       ! Schottkey Effect, reduction of workfunction due to electric field
       ! Workfunction_reduction = sqrt ( (electron_charge^3 * electric_fielc)/(4 * pi * epsilon_0) )
-      
-      field = Calc_Field_at(par_pos)  
+
+      field = Calc_Field_at(par_pos)
       if (field(3) < 0.0d0) then
         schk_red = sqrt( ( -field(3) *  (q_0**3)) / (4 * pi * epsilon_0)) / q_0
         schk_wf = w_theta_xy(par_pos, emit) - schk_red
@@ -622,23 +622,23 @@ contains
 
           if (field(3) < 0.0d0) then
             par_pos(3) = 1.0d0 * length_scale ! Place above plane
-                        
+
             if (PHOTON_MODE == 1) then
               par_vel = 0.0d0
             else if (PHOTON_MODE == 2) then
               par_vel(1:2) = 0.0d0 ! Set x and y components to zero
               par_vel(3) = sqrt((2.0d0 * ((p_eV - schk_wf)*q_0))/m_0) ! <-- Newtonian
             else
-              print *, "WARNING: Unknown photon velocity mode!"
+              print *, 'WARNING: Unknown photon velocity mode!'
               cycle ! Skip emission when velocity mode is unknown (par_vel undefined)
             end if
 
             ! Escape velocity from image charge partner
-            !par_vel(3) = q_0 / sqrt(8.0d0*pi*epsilon_0*epsilon_r*m_0*par_pos(3)) 
-            
+            !par_vel(3) = q_0 / sqrt(8.0d0*pi*epsilon_0*epsilon_r*m_0*par_pos(3))
+
             ! Speed needed to reach over the gap spacing. Includes image charge partners behind the cathode and annode but not the electric field.
             !par_vel(3) = q_0/(4.0d0*sqrt(pi*epsilon_0*epsilon_r*m_0))*(d-2.0d0*par_pos(3))/sqrt(d*par_pos(3)*(d-par_pos(3)))
-          
+
             call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
 
             nrElecEmit = nrElecEmit + 1
@@ -647,7 +647,7 @@ contains
           end if
         end if
       end if
-    
+
     end do
 
     posInit   = posInit   + nrElecEmit
@@ -685,7 +685,7 @@ contains
 
       nrTry = nrTry + 1
       par_pos(3) = 0.0d0 * length_scale ! Check in plane
-      
+
       ! Check if work function at position is lower then photon energy
       if (w_theta_xy(par_pos, emit) <= p_eV) then
 
@@ -694,7 +694,7 @@ contains
         else
           field = Calc_Field_at(par_pos)
         end if
-        
+
         if (field(3) < 0.0d0) then
           par_pos(3) = 1.0d0 * length_scale ! Above plane
 
@@ -707,17 +707,17 @@ contains
           if (field(3) < 0.0d0) then
 
             par_pos(3) = 1.0d0 * length_scale ! Place above plane
-            
+
             if (PHOTON_MODE == 1) then
               par_vel = 0.0d0
             else if (PHOTON_MODE == 2) then
               par_vel(1:2) = 0.0d0 ! Set x and y components to zero
               par_vel(3) = sqrt((2.0d0 * ((p_eV - w_theta_xy(par_pos, emit))*q_0))/m_0) ! <-- Newtonian
             else
-              print *, "WARNING: Unknown photon velocity mode!"
+              print *, 'WARNING: Unknown photon velocity mode!'
               cycle ! Skip emission when velocity mode is unknown (par_vel undefined)
             end if
-            
+
             call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
             ! print *, 'particle added at step = ', step
             ! print *, 'pos = ', par_pos
@@ -745,7 +745,7 @@ contains
     integer                          :: nrElecEmit, nrTry
     double precision, dimension(1:3) :: par_pos, par_vel, field
     double precision                 :: p_eV
-    
+
     ! Get Energy distribution of the photons
     p_eV = ptr_Get_Photo_Emission_Energy()
     par_pos = 0.0d0
@@ -774,7 +774,7 @@ contains
 
       nrTry = nrTry + 1
       par_pos(3) = 0.0d0 * length_scale ! Check in plane
-      
+
       if (w_theta_xy(par_pos, emit) <= p_eV) then
 
         field = Calc_Field_at(par_pos)
@@ -791,10 +791,10 @@ contains
               par_vel(1:2) = 0.0d0 ! Set x and y components to zero
               par_vel(3) = sqrt((2.0d0 * ((p_eV - w_theta_xy(par_pos, emit))*q_0))/m_0) ! <-- Newtonian
             else
-              print *, "WARNING: Unknown photon velocity mode!"
+              print *, 'WARNING: Unknown photon velocity mode!'
               cycle ! Skip emission when velocity mode is unknown (par_vel undefined)
             end if
-            
+
             call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
 
             !print *, 'field = ', field
@@ -871,7 +871,7 @@ contains
   !   end do
   ! end subroutine Write_Plane_Graph_emitt
 
-  ! ----------------------------------------------------------------------------    
+  ! ----------------------------------------------------------------------------
   ! Gives a Gaussian emission curve
   ! where step is the current time step
   ! returns the number of electrons allowed to be emitted in that time step
@@ -881,7 +881,7 @@ contains
     integer                      :: IFAIL
     double precision             :: b, b1
     b = 1.0d0 / ( 2.0d0 * pi * Gauss_pulse_width**2 )
-    b1 =  -1.0d0 * b * (step - Gauss_pulse_center)**2 
+    b1 =  -1.0d0 * b * (step - Gauss_pulse_center)**2
     ! For mutiple pulses - WIP
     !if (step <= 15000) then
     if (b1 < -500) then
@@ -892,13 +892,13 @@ contains
     !else
     !  Gauss_Emission = A * exp( -1.0d0 * b * (step - mu2)**2 )
     !end if
-    write (ud_gauss, "(i6, tr2, es14.6)", iostat=IFAIL) step, Gauss_Emission
+    write (ud_gauss, '(i6, tr2, es14.6)', iostat=IFAIL) step, Gauss_Emission
   end function Gauss_Emission
 
   ! ----------------------------------------------------------------------------
   ! Repurposed Maxwell-Boltzmann distribution for velocity generation
   ! https://en.wikipedia.org/wiki/Maxwell%E2%80%93Boltzmann_distribution#Distribution_for_the_velocity_vector
-  ! 
+  !
   ! Box-Muller method for normal distribution of photon energies
   ! Input is read from laser file with mean and standard deviation (std) in electronVolts (eV)
   function Get_Laser_Energy()
@@ -909,7 +909,7 @@ contains
 
     mean = laser_energy
     std  = laser_variation ! Standard deviation of the Maxwell-Boltzmann distribution
-    
+
     ! Get normal distributed numbers.
     ! The Box Muller method gives two numbers.
     ! We overwrite the second element in the array.
@@ -935,7 +935,7 @@ contains
 
     Gauss_Emission_int = IDNINT(  A * exp( -1.0d0*b*(step - mu)**2 )  )
 
-    write (ud_gauss, "(i6, tr2, i6)", iostat=IFAIL) step, Gauss_Emission_int
+    write (ud_gauss, '(i6, tr2, i6)', iostat=IFAIL) step, Gauss_Emission_int
   end function Gauss_Emission_int
 
 end module mod_photo_emission

@@ -11,7 +11,7 @@
 ! historical name.                          !
 !-------------------------------------------!
 
-Module mod_verlet
+module mod_verlet
   use mod_global
   use mod_pair
   use mod_collisions
@@ -205,7 +205,7 @@ contains
 
     do i = 1, nrPart
       if (particles_species(i) == species_atom) cycle
-      
+
       ! if (particles_species(i) == species_elec) then
         ! Verlet
         !particles_prev_pos(:, i) = particles_cur_pos(:, i) ! Store the previous position
@@ -490,7 +490,7 @@ contains
       !! Beeman
       particles_cur_vel(:, i) = particles_cur_vel(:, i) &
                             & + 1.0d0/6.0d0*( 2.0d0*particles_cur_accel(:, i) &
-                            & + 5.0d0*particles_prev_accel(:, i) & 
+                            & + 5.0d0*particles_prev_accel(:, i) &
                             & - particles_prev2_accel(:, i) )*time_step
 
       q = particles_charge(i)
@@ -965,6 +965,7 @@ contains
           z_a = z_1 ! Evaluate at particle i
           z_b = z_2 ! The partners are those of particle j
 
+! allow(bad-quote-string)
 #include "acc_ic_planar_series.inc"
 
         else
@@ -1464,6 +1465,7 @@ contains
             z_b = z_1
           end if
 
+! allow(bad-quote-string)
 #include "acc_ic_planar_series.inc"
 
           a_x = a_x + pre_fac_c*ic_x
@@ -1546,7 +1548,9 @@ contains
           ! Image charge effects of the sphere at the top of the tip
           ! (Sphere_IC_field inlined, see the include files for details).
 
+! allow(bad-quote-string)
 #include "acc_tip_image_point.inc"
+! allow(bad-quote-string)
 #include "acc_tip_ic_force.inc"
 
           a_x = a_x + pre_fac_c*sgn_xy*ic_x
@@ -1558,6 +1562,7 @@ contains
       ! Add the vacuum electric field, F = q*field_E(pos), and convert the
       ! total force to acceleration (field_E_Hyperboloid inlined).
 
+! allow(bad-quote-string)
 #include "acc_tip_field_E.inc"
 
       im_1 = 1.0d0 / particles_mass(i)
@@ -1989,6 +1994,7 @@ contains
             z_a = z_1 ! Evaluate at the field point
             z_b = z_2 ! The partners are those of particle j
 
+! allow(bad-quote-string)
 #include "acc_ic_planar_series.inc"
 
             f_x = f_x + pre_fac_c*ic_x
@@ -2016,6 +2022,7 @@ contains
         y_1 = acc_batch_pos(2, m_i)
         z_1 = acc_batch_pos(3, m_i)
 
+! allow(bad-quote-string)
 #include "acc_tip_field_E.inc"
 
         acc_batch_field(1, m_i) = fE_x
@@ -2042,6 +2049,7 @@ contains
           y_a = y_1
           z_a = z_1
 
+! allow(bad-quote-string)
 #include "acc_tip_image_point.inc"
         end if
 
@@ -2079,6 +2087,7 @@ contains
             y_b = y_2
             z_b = z_2
 
+! allow(bad-quote-string)
 #include "acc_tip_ic_force.inc"
 
             f_x = f_x + pre_fac_c*ic_x
@@ -2227,7 +2236,7 @@ contains
     ! !V_C = Voltage_Capacitor()
     ! !V_C = 0.0d0
     ! !V_d = V_s + V_R + V_C
-    
+
     ! ! if (step == 1) then
     ! !   print *, step
     ! !   print *, V_rf
@@ -2238,7 +2247,7 @@ contains
     !   V_rf_prev = 0.0d0
     !   V_rf = V_s
     ! end if
-    
+
     ! V_rf_next = Parallel_RLC_FD(step, I_cur, I_prev, V_rf, V_rf_prev)
     ! V_rf_prev = V_rf
     ! V_rf = V_rf_next
@@ -2260,7 +2269,7 @@ contains
 
     !T_temp = 300.0d0 + (1250.0d0 - 300.0d0) * step / steps
 
-    write (ud_volt, "(ES12.4, tr2, i8, tr2, ES18.8)", iostat=IFAIL) &
+    write (ud_volt, '(ES12.4, tr2, i8, tr2, ES18.8)', iostat=IFAIL) &
           & cur_time, step, V_d, V_rf
   end subroutine Set_Voltage
 
@@ -2298,7 +2307,7 @@ contains
     !double precision, parameter :: R = 13.5d0
     !double precision, parameter :: omega_0 = 2.0d0*pi*3.1d9 ! rad/s [omega_0 = 1/sqrt(LC)]
     !double precision, parameter :: Q = 150.0d0 ! Dimensionless [Q = R*sqrt(C/L)]
-    
+
     double precision :: V_next ! Next value of the voltage V(t+Δt)
 
     RC = R_p*C_p

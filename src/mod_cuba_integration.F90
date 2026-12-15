@@ -13,7 +13,7 @@
 ! The integrands must be in units of electrons supplied per time step, so
 ! that cuba_epsabs (default 0.5) means half an electron.
 
-Module mod_cuba_integration
+module mod_cuba_integration
   use mod_global
   ! libcuba is C code compiled with 32-bit ints, so every integer that
   ! crosses into it must be integer(c_int) — including in ILP64 builds
@@ -24,8 +24,8 @@ Module mod_cuba_integration
   use, intrinsic :: iso_c_binding, only: c_int
   implicit none
 
-  PRIVATE
-  PUBLIC :: Cuba_Integrate
+  private
+  public :: Cuba_Integrate
 
   ! Common Cuba arguments
   integer(c_int), parameter :: ndim = 2  ! Number of dimensions (emitter surfaces)
@@ -34,7 +34,7 @@ Module mod_cuba_integration
                                   ! Bit 2 (Suave only): use only the last (largest)
                                   ! set of samples for the final result.
   integer(c_int), parameter :: seed = 0  ! 0 = Sobol quasi-random points (deterministic)
-  character, parameter :: statefile = "" ! Empty string means don't save the state to a file
+  character, parameter :: statefile = '' ! Empty string means don't save the state to a file
   integer(c_int), parameter   :: spin = -1 ! No spinning cores
 
   ! Suave specific

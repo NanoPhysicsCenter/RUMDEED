@@ -4,7 +4,7 @@
 ! 11.03.25                                   !
 !--------------------------------------------!
 
-Module mod_torus
+module mod_torus
     use mod_global
 #if defined(_OPENMP)
     use omp_lib
@@ -18,8 +18,8 @@ Module mod_torus
     use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_signaling_nan
 
     implicit none
-    PRIVATE
-    PUBLIC :: Init_Torus, Clean_Up_Torus
+    private
+    public :: Init_Torus, Clean_Up_Torus
 
     ! ----------------------------------------------------------------------------
     ! KD-tree variables
@@ -98,7 +98,7 @@ Module mod_torus
 
     ! Second Fowler-Nodheim constant in units [ eV^{-3/2} V m^{-1} ]
     double precision, parameter :: b_FN = -4.0d0/(3.0d0*h_bar) * sqrt(2.0d0*m_0*q_0)
-  
+
     ! Constant used for calculation of the l in v_y and t_y.
     ! The units are [ eV^{2} V^{-1} m ]
     ! See Forbes, R. G., & Deane, J. H. (2007, November).
@@ -173,9 +173,9 @@ end subroutine Clean_Up_Torus
 !-------------------------------------------!
 ! Create the K-dimensional tree using the kdtree2 module
 subroutine Create_KD_Tree()
-    character (len=*), parameter :: filename_meshdata = "Torus_mesh_data.txt"
-    character (len=*), parameter :: filename_meshdata_1V = "Torus_mesh_data_1V.txt"
-    character (len=*), parameter :: filename_imagedata = "image_charge_data_torus.txt"
+    character (len=*), parameter :: filename_meshdata = 'Torus_mesh_data.txt'
+    character (len=*), parameter :: filename_meshdata_1V = 'Torus_mesh_data_1V.txt'
+    character (len=*), parameter :: filename_imagedata = 'image_charge_data_torus.txt'
     integer                      :: IFAIL
     character(len=256)           :: iomsg
     integer                      :: ud_meshdata, ud_meshdata_1V, ud_imagedata
@@ -219,7 +219,7 @@ subroutine Create_KD_Tree()
         print *, iomsg
         error stop 1
       end if
-    
+
       ! Convert from mm to m
       kd_mesh(:, k) = kd_mesh(:, k) * 1.0d-3
     end do
@@ -285,7 +285,7 @@ subroutine Create_KD_Tree()
         print *, iomsg
         error stop 1
       end if
-    
+
       ! Convert from mm to m
       kd_mesh_1V(:, k) = kd_mesh_1V(:, k) * 1.0d-3
     end do
@@ -440,8 +440,8 @@ subroutine Calc_E_Along_Top(per)
     p_cyl_around(:, k) = p(:)
     len_cyl_around(k) = phi
 
-    E_vec = field_E_Torus(p, p_torus, .True.) ! Vacuum field
-    E_vec_image = Calc_Field_at(p, p_torus, .True.) ! Total field
+    E_vec = field_E_Torus(p, p_torus, .true.) ! Vacuum field
+    E_vec_image = Calc_Field_at(p, p_torus, .true.) ! Total field
     ! Store data in array
     data_cyl_around(1, :, k) = E_vec_image ! Total field
     data_cyl_around(2, :, k) = E_vec(:) ! Vacuum field
@@ -453,9 +453,9 @@ subroutine Calc_E_Along_Top(per)
 
   !filename_cyl_circle = "out/loop_E_top.dt"
   if (present(per)) then
-      write(filename_cyl_circle, '(a10, i0, a3)') "out/loop_E_top_", per, ".dt"
+      write(filename_cyl_circle, '(a10, i0, a3)') 'out/loop_E_top_', per, '.dt'
     else
-      filename_cyl_circle = "out/loop_E_top.dt"
+      filename_cyl_circle = 'out/loop_E_top.dt'
     end if
 
   open(newunit=ud_cyl_around, iostat=IFAIL, file=filename_cyl_circle, status='REPLACE', action='WRITE')
@@ -521,8 +521,8 @@ subroutine Calc_E_Around_Top(per)
     p_cyl_around(:, k) = p(:)
     len_cyl_around(k) = phi
 
-    E_vec = field_E_Torus(p, p_torus, .True.) ! Vacuum field
-    E_vec_image = Calc_Field_at(p, p_torus, .True.) ! Total field
+    E_vec = field_E_Torus(p, p_torus, .true.) ! Vacuum field
+    E_vec_image = Calc_Field_at(p, p_torus, .true.) ! Total field
     ! Store data in array
     data_cyl_around(1, :, k) = E_vec_image ! Total field
     data_cyl_around(2, :, k) = E_vec(:) ! Vacuum field
@@ -534,9 +534,9 @@ subroutine Calc_E_Around_Top(per)
 
   !filename_cyl_circle = "out/around_E_top.dt"
   if (present(per)) then
-      write(filename_cyl_circle, '(a10, i0, a3)') "out/around_E_top_", per, ".dt"
+      write(filename_cyl_circle, '(a10, i0, a3)') 'out/around_E_top_', per, '.dt'
     else
-      filename_cyl_circle = "out/around_E_top.dt"
+      filename_cyl_circle = 'out/around_E_top.dt'
     end if
 
   open(newunit=ud_cyl_around, iostat=IFAIL, file=filename_cyl_circle, status='REPLACE', action='WRITE')
@@ -612,7 +612,7 @@ subroutine Check_Boundary_Torus(i)
       ! Remove the particle from the system
     !  call Mark_Particles_Remove(i, sec)
     !end if
-  
+
 end subroutine Check_Boundary_Torus
 
 !-------------------------------------------!
@@ -648,7 +648,7 @@ function field_E_Torus(pos_xyz, org_pos, is_surface) result(field_E)
 
     ! Normalize the weights
     w = w / sum(w)
-    
+
     ! Calculate the interpolated electric field
     field_E = 0.0d0
     do k = 1, nn
@@ -732,7 +732,7 @@ function E_zunit_torus(pos) result(field_E)
 
     ! Normalize the weights
     w = w / sum(w)
-    
+
     ! Calculate the interpolated electric field
     field_E = 0.0d0
     do k = 1, nn
@@ -744,11 +744,11 @@ subroutine Do_Field_Emission_Torus_simple(step)
     integer, intent(in) :: step
     integer             :: i, IFAIL, per
     integer, parameter  :: emit = 1
-  
+
     ! Integration
     double precision                 :: N_sup
     integer                          :: N_round
-  
+
     ! Emission variables
     double precision                 :: D_f, Df_avg, F_norm, rnd
     double precision, dimension(1:3) :: F, n_vec
@@ -758,9 +758,9 @@ subroutine Do_Field_Emission_Torus_simple(step)
     logical                          :: report_progress
     double precision, dimension(1:3) :: par_pos, par_vel, old_pos
     !logical                          :: to_pause = .false.
-  
+
     nrEmitted_emitters = 0
-  
+
     ! Check if the step is 10%, 20%, 30%, 40%, 50%, 60%, 70%, 80%, 90% or 100% of the total steps
     ! Guard the divisor: for steps < 10 the integer division steps/10 is 0 and
     ! mod() by it raises SIGFPE. Progress reporting is simply skipped in that case.
@@ -773,7 +773,7 @@ subroutine Do_Field_Emission_Torus_simple(step)
       per = nint(dble(step)/dble(steps)*100.0d0) ! Calculate the percentage of the simulation
       !print *, 'Step = ', step
       !print *, 'Percentage = ', per, '%'
-  
+
       ! Calculate the field at the surface
       !print *, 'Calling Calc_E_edge_cyl'
       !call Calc_E_edge_cyl(per)
@@ -781,11 +781,11 @@ subroutine Do_Field_Emission_Torus_simple(step)
       !call Calc_E_top_cyl(per)
       !print *, 'Calling Calc_E_top_cyl'
       !call Calc_E_corner_cyl(per)
-  
+
       call Calc_E_Along_Top(per)
       call Calc_E_Around_Top(per)
     end if
-  
+
     call Do_Surface_Integration_simple(N_sup)
     N_round = Rand_Poisson(N_sup)
     !print *, 'N_round = ', N_round
@@ -793,7 +793,7 @@ subroutine Do_Field_Emission_Torus_simple(step)
 
     nrElecEmit = 0
     nrEmitted_emitters(emit) = 0
-  
+
     Df_avg = 0.0d0
     i = 0
     ! Loop over the electrons to be emitted.
@@ -807,17 +807,17 @@ subroutine Do_Field_Emission_Torus_simple(step)
           D_f = -huge(1.0d0)
           print *, 'Warning: F > 0.0d0, skipping the candidate (Do_Field_Emission_Torus)'
         else
-  
+
           par_pos = par_pos + n_vec*length_scale_torus ! Move the particle a bit away from the surface
           par_vel = 0.0d0
           call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
           !print *, 'Emitted electron at position: ', par_pos
-  
+
           nrElecEmit = nrElecEmit + 1
           nrEmitted_emitters(emit) = nrEmitted_emitters(emit) + 1
         end if
       end do
-  
+
       ! Df_avg = Df_avg / dble(i)
       ! !print *, 'df_avg = ', Df_avg
       ! if (Df_avg > 1.0d-4) then
@@ -827,8 +827,8 @@ subroutine Do_Field_Emission_Torus_simple(step)
       !   call Write_Position(0)
       !   cought_stop_signal = .true.
       ! end if
-  
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, nrElecEmit, nrElec, &
+
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmit, nrElec, &
                                                        & (nrEmitted_emitters(i), i = 1, nrEmit)
 end subroutine Do_Field_Emission_Torus_simple
 
@@ -1197,7 +1197,7 @@ subroutine Metropolis_Hastings_Torus(ndim_in, F_out, F_norm_out, pos_xyz_out, n_
     do
         call Get_Random_Surface_Pos(pos_cur, pos_cur_torus)
 
-        F_cur = Calc_Field_at(pos_cur, pos_cur_torus, .True.)
+        F_cur = Calc_Field_at(pos_cur, pos_cur_torus, .true.)
         F_norm_cur = Field_Normal(pos_cur, pos_cur_torus, F_cur)
 
         if (F_norm_cur < 0.0d0) then
@@ -1212,12 +1212,12 @@ subroutine Metropolis_Hastings_Torus(ndim_in, F_out, F_norm_out, pos_xyz_out, n_
             k = k + 1
         end if
     end do
-    
+
     ! Do the Metropolis-Hastings algorithm
     do
         call Jump_MH(pos_cur, pos_cur_torus, pos_new, pos_new_torus, std_xy)
 
-        F_new = Calc_Field_at(pos_new, pos_new_torus, .True.)
+        F_new = Calc_Field_at(pos_new, pos_new_torus, .true.)
         F_norm_new = Field_Normal(pos_new, pos_new_torus, F_new)
         alpha = Get_Jump_Probability(F_norm_cur, F_norm_new)
 
@@ -1234,7 +1234,7 @@ subroutine Metropolis_Hastings_Torus(ndim_in, F_out, F_norm_out, pos_xyz_out, n_
             ! Update the electric field
             F_cur = F_new
             F_norm_cur = F_norm_new
-            
+
             !write (unit=ud_mh, iostat=IFAIL) cur_time, pos_xyz_cur/length_scale, sec_cur, pos_cur
         else
             ! Reject the jump
@@ -1328,7 +1328,7 @@ subroutine Metropolis_Hastings_Torus_v2(ndim_in, F_out, F_norm_out, pos_xyz_out,
         pos_cur_torus(3) = -rad_patch + 2.0d0*rad_patch*rnd2(2)
         pos_cur = Convert_to_xyz(pos_cur_torus)
 
-        F_cur = Calc_Field_at(pos_cur, pos_cur_torus, .True.)
+        F_cur = Calc_Field_at(pos_cur, pos_cur_torus, .true.)
         F_norm_cur = Field_Normal(pos_cur, pos_cur_torus, F_cur)
 
         if (F_norm_cur < 0.0d0) then
@@ -1389,7 +1389,7 @@ subroutine Metropolis_Hastings_Torus_v2(ndim_in, F_out, F_norm_out, pos_xyz_out,
 
         pos_new = Convert_to_xyz(pos_new_torus)
 
-        F_new = Calc_Field_at(pos_new, pos_new_torus, .True.)
+        F_new = Calc_Field_at(pos_new, pos_new_torus, .true.)
         F_norm_new = Field_Normal(pos_new, pos_new_torus, F_new)
 
         ! An unfavorable field means zero current, i.e. the jump is rejected
@@ -1729,7 +1729,7 @@ end subroutine Do_Surface_Integration_simple
     integrand_cuba_torus_simple = 0 ! Return value to Cuba, 0 = success
 
     ! Calculate the electric field on the surface
-    field = Calc_Field_at(par_pos, par_pos_org, .True.)
+    field = Calc_Field_at(par_pos, par_pos_org, .true.)
     field_norm = Field_normal(par_pos, par_pos_org, field)
 
     ! Add to the average field
@@ -1754,7 +1754,7 @@ end subroutine Do_Surface_Integration_simple
       !pause
     end if
 
-    ! We multiply with the jacobian because Cuba does the 
+    ! We multiply with the jacobian because Cuba does the
     ! integration over the hybercube, i.e. from 0 to 1.
     ff(1) = jacobian*ff(1)
     !ff(1) = 1.0d0*jacobian ! Area test

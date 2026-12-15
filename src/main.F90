@@ -51,13 +51,13 @@ program RUMDEED
   call date_and_time(VALUES=values)
 
   ! Print the logo
-  !######  #     # #     # ######  ####### ####### ######  
-  !#     # #     # ##   ## #     # #       #       #     # 
-  !#     # #     # # # # # #     # #       #       #     # 
-  !######  #     # #  #  # #     # #####   #####   #     # 
-  !#   #   #     # #     # #     # #       #       #     # 
-  !#    #  #     # #     # #     # #       #       #     # 
-  !#     #  #####  #     # ######  ####### ####### ######   
+  !######  #     # #     # ######  ####### ####### ######
+  !#     # #     # ##   ## #     # #       #       #     #
+  !#     # #     # # # # # #     # #       #       #     #
+  !######  #     # #  #  # #     # #####   #####   #     #
+  !#   #   #     # #     # #     # #       #       #     #
+  !#    #  #     # #     # #     # #       #       #     #
+  !#     #  #####  #     # ######  ####### ####### ######
 
   print '(a)', '  ######  #     # #     # ######  ####### ####### ######  '
   print '(a)', '  #     # #     # ##   ## #     # #       #       #     # '
@@ -103,7 +103,7 @@ program RUMDEED
   print '(a)', 'RUMDEED: Initialzing'
   call Init()
 
-  SELECT CASE (EMISSION_MODE)
+  select case (EMISSION_MODE)
   case(EMISSION_TEST)
     print '(a)', 'RUMDEED: **** DOING UNIT AND INTEGRATION TESTS ****'
     call Init_Test()
@@ -137,11 +137,11 @@ program RUMDEED
   case(EMISSION_MANUAL)
     print '(a)', 'Vacuum: Doing manual emission'
     call Init_Manual()
-  case DEFAULT
+  case default
     print '(a)', 'RUMDEED: ERROR UNKNOWN EMISSION MODEL'
     print *, EMISSION_MODE
     stop
-  END SELECT
+  end select
 
   call Check_Pointers()
 
@@ -206,7 +206,7 @@ program RUMDEED
 
       ! Check the progress, if we are at 10%, 20%, 30%, ...
       ! then print the progress and flush data
-      if (any(i .eq. progress) .eqv. .true.) then
+      if (any(i == progress) .eqv. .true.) then
         call PrintProgress(nint(i*10.0d0/steps))
         !call Flush_Data()
       end if
@@ -227,10 +227,10 @@ program RUMDEED
     print '(a)', 'RUMDEED: Writing data'
     call Write_Life_Time()
 
-  endif ! EMISSION_MODE == EMISSION_TEST
+  end if ! EMISSION_MODE == EMISSION_TEST
 
   print '(a)', 'RUMDEED: Emission clean up'
-  SELECT CASE (EMISSION_MODE)
+  select case (EMISSION_MODE)
   case(EMISSION_TEST)
     call Clean_Up_Test()
   case(EMISSION_PHOTO)
@@ -253,7 +253,7 @@ program RUMDEED
     call Clean_Up_Torus()
   case(EMISSION_MANUAL)
     call Clean_Up_Manual()
-  END SELECT
+  end select
 
   ! Make particles silently refused by Add_Particle visible: if this fires the
   ! run hit MAX_PARTICLES and the emission statistics are missing particles.
@@ -724,7 +724,7 @@ contains
       print *, 'RUMDEED: Failed to open file mh.bin. ABORTING'
       stop
     end if
-    
+
     !------------------------------------------------------------------------------------
     ! Emission density
     open(newunit=ud_density_emit, iostat=IFAIL, file='out/density_emit.bin', &
@@ -811,12 +811,12 @@ contains
     !integer, allocatable :: my_seed(:)
     integer :: i, n, un, istat, dt(8), pid, t(2), s
     integer(8) :: count, tms
-  
+
     call random_seed(size = n)
     allocate(my_seed(n))
     ! First try if the OS provides a random number generator
-    open(newunit=un, file="/dev/urandom", access="stream", &
-         form="unformatted", action="read", status="old", iostat=istat)
+    open(newunit=un, file='/dev/urandom', access='stream', &
+         form='unformatted', action='read', status='old', iostat=istat)
     if (istat == 0) then
        read(un) my_seed
        close(un)
@@ -914,8 +914,8 @@ contains
   subroutine Write_Initial_Variables()
     implicit none
     integer                     :: ud_init, IFAIL
-    character(len=*), parameter :: fmt_int = "(a, tr8, i8, tr6, a)"
-    character(len=*), parameter :: fmt_rel = "(a, tr2, ES16.6, tr2, a)"
+    character(len=*), parameter :: fmt_int = '(a, tr8, i8, tr6, a)'
+    character(len=*), parameter :: fmt_rel = '(a, tr2, ES16.6, tr2, a)'
     !character(len=*), parameter :: fmt_cmp = "(a, tr2, '(', G16.6, ',', G16.6, ')', tr2, a)"
 
     ! Open file 'init.dt' for writing

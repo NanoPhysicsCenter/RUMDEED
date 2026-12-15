@@ -5,7 +5,7 @@
 ! 03.01.20                                  !
 !-------------------------------------------!
 
-Module mod_field_thermo_emission
+module mod_field_thermo_emission
   use mod_global
   use mod_verlet
   use mod_velocity
@@ -15,8 +15,8 @@ Module mod_field_thermo_emission
   use mod_cuba_integration
   implicit none
 
-  PRIVATE
-  PUBLIC :: Init_Field_Thermo_Emission, Clean_Up_Field_Thermo_Emission
+  private
+  public :: Init_Field_Thermo_Emission, Clean_Up_Field_Thermo_Emission
 
   ! ----------------------------------------------------------------------------
   ! Variables
@@ -128,7 +128,7 @@ subroutine Init_Field_Thermo_Emission()
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
                                                        & (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Field_Thermo_Emission
 
@@ -186,7 +186,7 @@ subroutine Init_Field_Thermo_Emission()
 
     Df_avg = 0.0d0 ! Not used here
 
-    write (ud_field, "(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)", iostat=IFAIL) &
+    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, df_avg, a_rate, MH_std
 
     nrElecEmitAll = nrElecEmitAll + nrElecEmit
@@ -226,7 +226,7 @@ subroutine Init_Field_Thermo_Emission()
     ! We pick this location from a uniform distribution.
     count = 0
     do ! Infinite loop, we try to find a favourable position to start from
-      CALL RANDOM_NUMBER(cur_pos(1:2))
+      call RANDOM_NUMBER(cur_pos(1:2))
       cur_pos(1:2) = cur_pos(1:2)*emitters_dim(1:2, emit) + emitters_pos(1:2, emit)
       cur_pos(3) = 0.0d0 ! On the surface
 
@@ -306,7 +306,7 @@ subroutine Init_Field_Thermo_Emission()
         cur_w = new_w
         jump_a = jump_a + 1
       else
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         if (log(rnd) <= alpha) then
           cur_pos = new_pos
           df_cur = df_new
@@ -316,7 +316,7 @@ subroutine Init_Field_Thermo_Emission()
           jump_r = jump_r + 1
         end if
       end if
-      
+
       ! ! If the escape probability is higher in the new location,
       ! ! then we jump to that location. If it is not then we jump to that
       ! ! location with the probabilty df_new / df_cur.
@@ -438,10 +438,10 @@ subroutine Init_Field_Thermo_Emission()
       ff(1) = 0.0d0
     end if
 
-    ! We mutiply with the area of the emitter because Cuba does the 
+    ! We mutiply with the area of the emitter because Cuba does the
     ! integration over the hybercube, i.e. from 0 to 1.
     ff(1) = A*ff(1)
-    
+
     integrand_cuba_simple = 0 ! Return value to Cuba, 0 = success
   end function integrand_cuba_simple
 

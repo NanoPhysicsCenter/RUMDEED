@@ -20,8 +20,8 @@
 
 module mod_kevin_rjgtf_v2
 implicit none
-PRIVATE
-PUBLIC :: Get_Kevin_Jgtf_v2, oGTF_ns
+private
+public :: Get_Kevin_Jgtf_v2, oGTF_ns
 
 !Units (FUNdamental.m):
 ! electron volts, nanometers,

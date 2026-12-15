@@ -4,7 +4,7 @@
 ! 05.04.13                                  !
 !-------------------------------------------!
 
-Module mod_hyperboloid_tip
+module mod_hyperboloid_tip
   use mod_global
   implicit none
 
@@ -208,4 +208,4 @@ contains
     end if
 
   end function Sphere_IC_field
-end Module mod_hyperboloid_tip
+end module mod_hyperboloid_tip

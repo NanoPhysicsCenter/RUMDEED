@@ -4,7 +4,7 @@
 ! 04.06.18                                  !
 !-------------------------------------------!
 
-Module mod_emission_tip
+module mod_emission_tip
   use mod_global
   use mod_hyperboloid_tip
   use mod_verlet
@@ -15,8 +15,8 @@ Module mod_emission_tip
   !use ieee_arithmetic
   implicit none
 
-  PRIVATE
-  PUBLIC :: Init_Emission_Tip, Clean_Up_Emission_Tip
+  private
+  public :: Init_Emission_Tip, Clean_Up_Emission_Tip
 
   ! ----------------------------------------------------------------------------
   ! Variables
@@ -68,7 +68,7 @@ Module mod_emission_tip
   !logical, parameter          :: image_charge = .true.
 
   ! Gauss photo emission
-  logical                                     :: EmitGauss = .True.
+  logical                                     :: EmitGauss = .true.
   integer                                     :: maxElecEmit = -1
 
   ! Photo emission
@@ -136,7 +136,7 @@ contains
 
     ! Calculate the electric field at the tip
     E_zunit_tip = field_E_Hyperboloid(pos)
-    E_zunit_tip = E_zunit_tip * pre_fac_E_tip_unit_voltage / pre_fac_E_tip 
+    E_zunit_tip = E_zunit_tip * pre_fac_E_tip_unit_voltage / pre_fac_E_tip
 
   end function E_zunit_tip
 
@@ -172,7 +172,7 @@ contains
     end select
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, nrEmitted, nrElec
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrEmitted, nrElec
   end subroutine Do_Emission_Tip
 
 !----------------------------------------------------------------------------------------
@@ -205,11 +205,11 @@ subroutine Do_GTF_Emission_Tip(step)
       nrElecEmit = nrElecEmit + 1
     end if
   end do
-  
+
   posInit = posInit + nrElecEmit
   nrEmitted = nrEmitted + nrElecEmit
 
-  write (ud_field, "(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)", iostat=IFAIL) &
+  write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, a_rate, MH_std
 end subroutine Do_GTF_Emission_Tip
 
@@ -348,7 +348,7 @@ subroutine Do_Photo_Emission_Tip(step)
   ! and set the max number of electrons allowed to be emitted if we are.
   ! We treat the number from the gauss distribution as a mean number of a
   ! poisson random number generator.
-  if (EmitGauss .eqv. .TRUE.) then
+  if (EmitGauss .eqv. .true.) then
     maxElecEmit = Rand_Poisson( Gauss_Emission(step) )
   end if
 
@@ -365,7 +365,7 @@ subroutine Do_Photo_Emission_Tip(step)
       exit
     end if
 
-    CALL RANDOM_NUMBER(par_pos(1:2)) ! Gives a random number [0,1]
+    call RANDOM_NUMBER(par_pos(1:2)) ! Gives a random number [0,1]
     ! Get random x and y coordinates
     par_pos(1:2) = par_pos(1:2)*R_base
 
@@ -482,8 +482,8 @@ end subroutine Do_Photo_Emission_Tip
 
     !print *, 'F_avg = ', F_avg
     F_avg = F_avg / (nr_phi*nr_xi)
-    write (ud_debug, "(i8, tr2, E16.8)", iostat=IFAIL) step, F_avg
-  
+    write (ud_debug, '(i8, tr2, E16.8)', iostat=IFAIL) step, F_avg
+
     !n_s = n_s - res_s
     n_r = nint(n_s)
     !res_s = n_r - n_s
@@ -530,7 +530,7 @@ end subroutine Do_Photo_Emission_Tip
     nrEmitted = nrEmitted + nrElecEmit
     !!$OMP END MASTER
 
-    !!!$OMP END PARALLEL        
+    !!!$OMP END PARALLEL
   end subroutine Do_Field_Emission_Tip_OLDCODE
 
   subroutine Do_Simple_Field_Emission_tip(step)
@@ -546,7 +546,7 @@ end subroutine Do_Photo_Emission_Tip
     double precision, parameter :: pre_fac_a = m_0 / (-1.0d0*q_0) ! Acceleration prefactor
     double precision, dimension(1:3) :: par_pos, surf_norm, par_accel, par_vel
     !type(electron)                   :: par_elec
-    
+
     nr_phi = 50
     nr_xi = 50
     !len_phi = 2.0d0*pi / nr_phi
@@ -642,8 +642,8 @@ end subroutine Do_Photo_Emission_Tip
     double precision, dimension(1:3) :: std, new_pos, cur_pos, par_pos, field
     integer                          :: i, count
 
-    std(1) = max_xi*0.075d0/100.d0 ! Standard deviation for the normal distribution is 0.075% of the emitter length.
-    std(2) = 2.0d0*pi*0.075d0/100.d0
+    std(1) = max_xi*0.075d0/100.0d0 ! Standard deviation for the normal distribution is 0.075% of the emitter length.
+    std(2) = 2.0d0*pi*0.075d0/100.0d0
     ! This means that 68% of jumps are less than this value.
     ! The expected value of the absolute value of the normal distribution is std*sqrt(2/pi).
 
@@ -651,7 +651,7 @@ end subroutine Do_Photo_Emission_Tip
     ! We pick this location from a uniform distribution.
     count = 0
     do ! Infinite loop, we try to find a favorable position to start from
-      CALL RANDOM_NUMBER(cur_pos(1:2))
+      call RANDOM_NUMBER(cur_pos(1:2))
 
       xi = (max_xi - 1.0d0)*cur_pos(1) + 1.0d0
       phi = 2.0d0*pi*cur_pos(2)
@@ -721,7 +721,7 @@ end subroutine Do_Photo_Emission_Tip
       else
         alpha = df_new / df_cur
 
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         ! Jump to this position with probability alpha, i.e. if rnd is less than alpha
         if (rnd < alpha) then
           cur_pos = new_pos ! New position becomes the current position
@@ -760,8 +760,8 @@ end subroutine Do_Photo_Emission_Tip
     ! Find a starting position on the tip
     count = 0
     do ! Infinite loop, we try to find a favourable position to start from
-      CALL RANDOM_NUMBER(cur_pos(1:2))
-      
+      call RANDOM_NUMBER(cur_pos(1:2))
+
       ! xi = 1 + (M - 1)*u^k, the k value skews the distribution towards the tip.
       xi = 1.0d0 + (max_xi - 1.0d0)*cur_pos(1)**2 ! xi in [1, max_xi] skewed towards the tip
       phi = 2.0d0*pi*cur_pos(2)
@@ -806,7 +806,7 @@ end subroutine Do_Photo_Emission_Tip
         sigma_xiphi = sigma_xiphi * 0.5d0 ! Reduce the standard deviation
         cycle ! Reject this jump, i.e. do not use this position
       end if
-      
+
 
       new_phi = phi + sigma_xiphi*new_pos(2) ! New phi value
       ! Make sure phi is between 0 and 2*pi
@@ -842,7 +842,7 @@ end subroutine Do_Photo_Emission_Tip
       else
         alpha = df_new / df_cur
 
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         ! Jump to this position with probability alpha, i.e. if rnd is less than alpha
         if (rnd < alpha) then
           cur_pos = new_pos ! New position becomes the current position
@@ -909,8 +909,8 @@ end subroutine Do_Photo_Emission_Tip
     end if
 
     ! Standard deviation for the normal distribution
-    std(1) = max_xi*2.5d0/100.d0 * MH_std
-    std(2) = 2.0d0*pi*2.5d0/100.d0 * MH_std
+    std(1) = max_xi*2.5d0/100.0d0 * MH_std
+    std(2) = 2.0d0*pi*2.5d0/100.0d0 * MH_std
     ! This means that 68% of jumps are less than this value.
     ! The expected value of the absolute value of the normal distribution is std*sqrt(2/pi).
 
@@ -918,8 +918,8 @@ end subroutine Do_Photo_Emission_Tip
     ! We pick this location from a uniform distribution.
     count = 0
     do ! Infinite loop, we try to find a favourable position to start from
-      CALL RANDOM_NUMBER(cur_pos(1:2))
-      
+      call RANDOM_NUMBER(cur_pos(1:2))
+
       xi = 1.0d0 + (max_xi - 1.0d0)*cur_pos(1)**2.0d0 ! xi in [1, max_xi] skewed towards the tip
       phi = 2.0d0*pi*cur_pos(2)
 
@@ -985,7 +985,7 @@ end subroutine Do_Photo_Emission_Tip
       else
         alpha = df_new / df_cur
 
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         ! Jump to this position with probability alpha, i.e. if rnd is less than alpha
         if (rnd < alpha) then
           cur_pos = new_pos ! New position becomes the current position
@@ -1080,7 +1080,7 @@ end subroutine Do_Photo_Emission_Tip
     ! Get a random initial position on the tip surface, uniform in (xi, phi)
     count = 0
     do ! Infinite loop, we try to find a favourable position to start from
-      CALL RANDOM_NUMBER(step)
+      call RANDOM_NUMBER(step)
       xi = 1.0d0 + (max_xi - 1.0d0)*step(1)
       phi = 2.0d0*pi*step(2)
 
@@ -1165,7 +1165,7 @@ end subroutine Do_Photo_Emission_Tip
         sup_cur = sup_new
         if (i > ndim_first) acc = acc + 1
       else
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         if (log(rnd) <= alpha) then
           cur_pos = new_pos
           xi = new_xi
@@ -1270,7 +1270,7 @@ end subroutine Do_Photo_Emission_Tip
     ! Get a random initial position on the tip surface, uniform in (xi, phi)
     count = 0
     do ! Infinite loop, we try to find a favourable position to start from
-      CALL RANDOM_NUMBER(step)
+      call RANDOM_NUMBER(step)
       xi = 1.0d0 + (max_xi - 1.0d0)*step(1)
       phi = 2.0d0*pi*step(2)
 
@@ -1355,7 +1355,7 @@ end subroutine Do_Photo_Emission_Tip
         sup_cur = sup_new
         if (i > ndim_first) acc = acc + 1
       else
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         if (log(rnd) <= alpha) then
           cur_pos = new_pos
           xi = new_xi
@@ -1571,7 +1571,7 @@ end subroutine Do_Photo_Emission_Tip
       !if (alpha < 1.0d0) then
       !  alpha = alpha * 0.05d0
       !end if
-      CALL RANDOM_NUMBER(rnd)
+      call RANDOM_NUMBER(rnd)
       if (rnd < alpha) then
         old_val = new_val
         old_val_s = new_val_s
@@ -1830,10 +1830,10 @@ end function Elec_supply_tip
       ff(1) = 0.0d0
     end if
 
-    ! We multiply with 2.0*pi (max_xi - 1.0) because Cuba does the 
+    ! We multiply with 2.0*pi (max_xi - 1.0) because Cuba does the
     ! integration over the hybercube, i.e. from 0 to 1.
     ff(1) = 2.0d0*pi*(max_xi - 1.0d0)*ff(1)
-    
+
     integrand_cuba_fe_tip_test = 0 ! Return value to Cuba, 0 = success
   end function integrand_cuba_fe_tip_test
 
@@ -1898,7 +1898,7 @@ end function Elec_supply_tip
     ! We mutiply with the range of the coordinates because
     ! Cuba does the  integration over the hybercube, i.e. from 0 to 1.
     ff(1) = ff(1) * 2.0d0*pi*(max_xi - 1.0d0)
-    
+
     integrand_cuba_gtf_tip = 0 ! Return value to Cuba, 0 = success
   end function integrand_cuba_gtf_tip
 
@@ -1959,13 +1959,13 @@ end function Elec_supply_tip
 
     Gauss_Emission = A * exp( -1.0d0*b*(step - mu)**2 )
 
-    write (ud_gauss, "(i6, tr2, E16.8)", iostat=IFAIL) step, Gauss_Emission
+    write (ud_gauss, '(i6, tr2, E16.8)', iostat=IFAIL) step, Gauss_Emission
   end function Gauss_Emission
 
   double precision function Photon_Emission(photon_energy, freq_var)
-    double precision, intent(in):: photon_energy, freq_var
+    double precision, intent(in) :: photon_energy, freq_var
     double precision :: rand_photon, photon_rand, Photon_power, Freq, Photo_pois
-    
+
     Photon_power = photon_energy*10000
     Freq = freq_var*10000
     call random_number(rand_photon)

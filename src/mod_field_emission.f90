@@ -4,15 +4,15 @@
 ! 05.04.13                                  !
 !-------------------------------------------!
 
-Module mod_field_emission
+module mod_field_emission
   use mod_global
   !use mod_hyperboloid_tip
   use mod_verlet
   use mod_pair
   implicit none
 
-  PRIVATE
-  PUBLIC :: Init_Field_Emission, Clean_Up_Field_Emission
+  private
+  public :: Init_Field_Emission, Clean_Up_Field_Emission
 
   ! ----------------------------------------------------------------------------
   ! Variables
@@ -121,7 +121,7 @@ contains
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, posInit, &
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, posInit, &
     & nrEmitted, nrElec, (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Field_Emission
 
@@ -240,7 +240,7 @@ contains
       end if
       df_avg = df_avg + D_f
 
-      CALL RANDOM_NUMBER(rnd)
+      call RANDOM_NUMBER(rnd)
       if (rnd <= D_f) then
         par_pos(3) = 1.0d0*length_scale
         !$OMP CRITICAL(EMIT_PAR)
@@ -266,7 +266,7 @@ contains
       df_avg = 0.0d0
     end if
 
-    write (ud_debug, "(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, i8, tr2, E16.8)", iostat=IFAIL) &
+    write (ud_debug, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, i8, tr2, E16.8)', iostat=IFAIL) &
                                       step, F_avg(1), F_avg(2), F_avg(3), n_r, df_avg
 
     posInit = posInit + nrElecEmit
@@ -376,7 +376,7 @@ contains
     std(1) = (emitters_dim(1, emit)*0.05d0 + emitters_dim(2, emit)*0.05d0) / (2.0d0)
     std(2) = (emitters_dim(1, emit)*0.05d0 + emitters_dim(2, emit)*0.05d0) / (2.0d0)
 
-    CALL RANDOM_NUMBER(par_pos)
+    call RANDOM_NUMBER(par_pos)
 
     par_pos(1:2) = par_pos(1:2)*emitters_dim(1:2, emit) + emitters_pos(1:2, emit)
 
@@ -414,7 +414,7 @@ contains
         alpha = new_val / old_val
       end if
 
-      CALL RANDOM_NUMBER(rnd)
+      call RANDOM_NUMBER(rnd)
       if (rnd < alpha) then
         old_val = new_val
         old_val_s = new_val_s
@@ -600,4 +600,4 @@ contains
     !end if
   end function w_theta_xy
 
-end Module mod_field_emission
+end module mod_field_emission

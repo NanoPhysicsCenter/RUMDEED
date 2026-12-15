@@ -4,7 +4,7 @@
 ! 16.05.15                                  !
 !-------------------------------------------!
 
-Module mod_ic
+module mod_ic
   use mod_global
   use mod_hyperboloid_tip
   use mod_verlet
@@ -20,7 +20,7 @@ contains
     integer                                      :: i
     double precision, parameter :: pre_fac_E = (-1.0d0*q_0) / m_0 ! Electric field prefactor
     double precision, parameter :: pre_fac_a = m_0 / (-1.0d0*q_0) ! Acceleration prefactor
-    
+
 
     Accel_on_Tip = 0.0d0
 

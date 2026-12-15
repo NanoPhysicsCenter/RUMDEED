@@ -16,8 +16,8 @@ module mod_tests
   use mod_polynomialroots, only: QuarticRoots
   implicit none
 
-  PRIVATE
-  PUBLIC :: Init_Test, Clean_Up_Test, Run_Tests, tests_passed, tests_failed
+  private
+  public :: Init_Test, Clean_Up_Test, Run_Tests, tests_passed, tests_failed
 
   ! ----------------------------------------------------------------------------
   ! Variables
@@ -221,7 +221,7 @@ contains
     call Add_Particle(par_pos, par_vel, species, step, 1, -1, 1)
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
                                                       & (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Test_Emission
 
@@ -397,7 +397,7 @@ contains
     !E_zunit = -1.0d0/d ! Needs to be updated
 
     ! Temperature, pressure and density
-    P_abs = P_abs * P_ntp 
+    P_abs = P_abs * P_ntp
     n_d = P_abs/(k_b*T_temp)
 
     !time_step: The size of the time step
@@ -434,7 +434,7 @@ contains
     ! Location of particles
 
     ! Particle 1 with negative charge
-    R_1 = (/  3.0d0, -10.0d0, 2.0d0 /) * length_scale 
+    R_1 = (/  3.0d0, -10.0d0, 2.0d0 /) * length_scale
 
     ! Particle 2 with negative charge
     R_2 = (/ -9.0d0,  26.0d0, 80.0d0 /) * length_scale
@@ -549,7 +549,7 @@ contains
 
     ! Set input variables
     ! The zero at the end means take into account only 1 image charge partner
-    call Setup_Test_System(d_test, delta_t_test, 100, V_test, .True., 0)
+    call Setup_Test_System(d_test, delta_t_test, 100, V_test, .true., 0)
 
     ! We have two particles, an electron at,
     R_1 = (/  3.0d0, -10.0d0, 2.0d0 /) * length_scale
@@ -605,7 +605,7 @@ contains
 
     !-------------------------------------------------------------------------------------------
     ! Test 5 image charge partners of each particle
-    call Setup_Test_System(d_test, delta_t_test, 100, V_test, .True., 1)
+    call Setup_Test_System(d_test, delta_t_test, 100, V_test, .true., 1)
 
     ! Test self interaction of particle 1 (-)
     ! n =  0: z = -z_0 (+)
@@ -627,7 +627,7 @@ contains
     R_1_IC_4 = R_1
     R_1_IC_4(3) = 2.0d0*d_test - R_1_IC_4(3)
     q_1_IC_4 = +1.0d0*q_0
-    
+
     R_1_IC_5 = R_1
     R_1_IC_5(3) = 2.0d0*d_test + R_1_IC_5(3)
     q_1_IC_5 = -1.0d0*q_0
@@ -664,7 +664,7 @@ contains
     R_2_IC_4 = R_2
     R_2_IC_4(3) = 2.0d0*d_test - R_2_IC_4(3)
     q_2_IC_4 = -1.0d0*q_0
-    
+
     R_2_IC_5 = R_2
     R_2_IC_5(3) = 2.0d0*d_test + R_2_IC_5(3)
     q_2_IC_5 = +1.0d0*q_0
@@ -819,10 +819,10 @@ contains
     ! Other electron (+q*+q = +q**2)
     a_31a = +1.0*pre_fac_c_test * (R_3 - R_1a) / norm2(R_3 - R_1a)**3
     a_31b = +1.0*pre_fac_c_test * (R_3 - R_1b) / norm2(R_3 - R_1b)**3
-    ! Other electron (+q*+q = +q**2) 
+    ! Other electron (+q*+q = +q**2)
     a_32a = +1.0*pre_fac_c_test * (R_3 - R_2a) / norm2(R_3 - R_2a)**3
     a_32b = +1.0*pre_fac_c_test * (R_3 - R_2b) / norm2(R_3 - R_2b)**3
-    ! Self (+q*-q = -q**2) 
+    ! Self (+q*-q = -q**2)
     a_33a = -1.0*pre_fac_c_test * (R_3 - R_3a) / norm2(R_3 - R_3a)**3
     a_33b = -1.0*pre_fac_c_test * (R_3 - R_3b) / norm2(R_3 - R_3b)**3
 

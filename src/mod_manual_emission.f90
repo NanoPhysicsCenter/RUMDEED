@@ -12,8 +12,8 @@ module mod_manual_emission
     use mod_field_emission_v2, only: E_zunit_planar
     implicit none
 
-    PRIVATE
-    PUBLIC :: Init_Manual, Clean_Up_Manual
+    private
+    public :: Init_Manual, Clean_Up_Manual
 
     ! ----------------------------------------------------------------------------
     ! Variables
@@ -194,7 +194,7 @@ module mod_manual_emission
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
                                                        & (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Manual_Emission
 

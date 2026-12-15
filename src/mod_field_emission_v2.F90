@@ -5,7 +5,7 @@
 ! 20.06.18                                  !
 !-------------------------------------------!
 
-Module mod_field_emission_v2
+module mod_field_emission_v2
   use mod_global
   use mod_verlet
   use mod_pair
@@ -14,8 +14,8 @@ Module mod_field_emission_v2
   use mod_cuba_integration
   implicit none
 
-  PRIVATE
-  PUBLIC :: Init_Field_Emission_v2, Clean_Up_Field_Emission_v2, t_y, v_y, Escape_Prob, F_avg, Elec_Supply_V2, &
+  private
+  public :: Init_Field_Emission_v2, Clean_Up_Field_Emission_v2, t_y, v_y, Escape_Prob, F_avg, Elec_Supply_V2, &
             Test_Field_Emission_Module, E_zunit_planar
 
   ! ----------------------------------------------------------------------------
@@ -75,7 +75,7 @@ Module mod_field_emission_v2
   double precision, parameter :: MH_std_max     = 0.1250d0  ! Upper limit on MH_std
   double precision, parameter :: MH_std_min     = 0.00005d0 ! Lower limit on MH_std
 
-  ! interface 
+  ! interface
   !     ! ! Interface for the work function submodule
   !     ! double precision module function w_theta_xy(pos, sec)
   !     !   double precision, intent(in), dimension(1:3) :: pos ! Position on the surface
@@ -200,7 +200,7 @@ contains
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
                                                        & (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Field_Emission
 
@@ -228,7 +228,7 @@ contains
     ! Loop over all electrons and place them
     do i = 1, N_round
       call Metropolis_Hastings_rectangle_v2(N_MH_step, emit, D_f, F, par_pos)
-    
+
 
       par_pos(3) = 1.0d0*length_scale
       par_vel = 0.0d0
@@ -247,11 +247,11 @@ contains
 
     Df_avg = 0.0d0
 
-    write (ud_field, "(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)", iostat=IFAIL) &
+    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, Df_avg, a_rate, MH_std
 
     nrElecEmitAll = nrElecEmitAll + nrElecEmit
-  end subroutine
+  end subroutine Do_Field_Emission_Planar_simple
 
   !-----------------------------------------------------------------------------
   ! Do the field emission from a planar rectangular emitter
@@ -349,7 +349,7 @@ contains
       end if
       df_avg = df_avg + exp(D_f)
 
-      CALL RANDOM_NUMBER(rnd)
+      call RANDOM_NUMBER(rnd)
       if (log(rnd) <= D_f) then
         !par_vel(1:2) = box_muller((/1.0d0, 1.0d0/), (/0.25d0, 0.25d0/))
         !if (par_vel(1) < 0.0d0) then
@@ -386,7 +386,7 @@ contains
 
     df_avg = df_avg / N_sup
 
-    write (ud_field, "(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)", iostat=IFAIL) &
+    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, df_avg, a_rate, MH_std
 
     ! write (ud_field, "(i8, tr2, E16.8)", iostat=IFAIL) step, df_avg
@@ -463,7 +463,7 @@ contains
       end if
       df_avg = df_avg + exp(D_f)
 
-      CALL RANDOM_NUMBER(rnd)
+      call RANDOM_NUMBER(rnd)
       if (log(rnd) <= D_f) then
         !par_vel(1:2) = box_muller((/1.0d0, 1.0d0/), (/0.25d0, 0.25d0/))
         !if (par_vel(1) < 0.0d0) then
@@ -497,7 +497,7 @@ contains
 
     df_avg = df_avg / N_sup
 
-    write (ud_field, "(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)", iostat=IFAIL) &
+    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, df_avg, a_rate, MH_std
 
     nrElecEmitAll = nrElecEmitAll + nrElecEmit
@@ -800,10 +800,10 @@ end function Escape_Prob_log
       ff(1) = 0.0d0
     end if
 
-    ! We mutiply with the area of the emitter because Cuba does the 
+    ! We mutiply with the area of the emitter because Cuba does the
     ! integration over the hybercube, i.e. from 0 to 1.
     ff(1) = A*ff(1)
-    
+
     integrand_cuba_simple = 0 ! Return value to Cuba, 0 = success
   end function integrand_cuba_simple
 
@@ -864,7 +864,7 @@ end function Escape_Prob_log
 
     do
       ! Get a random position on the emitter
-      CALL RANDOM_NUMBER(par_pos(1:2))
+      call RANDOM_NUMBER(par_pos(1:2))
       par_pos(1:2) = emitters_pos(1:2, emit) + par_pos(1:2)*emitters_dim(1:2, emit)
       par_pos(3) = 0.0d0 ! z = 0, emitter surface
 
@@ -942,7 +942,7 @@ end function Escape_Prob_log
     double precision, dimension(1:3)              :: cur_pos, new_pos, field
     double precision                              :: df_cur, df_new
 
-    std(1:2) = emitters_dim(1:2, emit)*0.025d0/100.d0 ! Standard deviation for the normal distribution is 0.025% of the emitter length.
+    std(1:2) = emitters_dim(1:2, emit)*0.025d0/100.0d0 ! Standard deviation for the normal distribution is 0.025% of the emitter length.
     ! This means that 68% of jumps are less than this value.
     ! The expected value of the absolute value of the normal distribution is std*sqrt(2/pi).
 
@@ -950,7 +950,7 @@ end function Escape_Prob_log
     ! We pick this location from a uniform distribution.
     count = 0
     do ! Infinite loop, we try to find a favorable position to start from
-      CALL RANDOM_NUMBER(cur_pos(1:2))
+      call RANDOM_NUMBER(cur_pos(1:2))
       cur_pos(1:2) = cur_pos(1:2)*emitters_dim(1:2, emit) + emitters_pos(1:2, emit)
       cur_pos(3) = 0.0d0 ! On the surface
 
@@ -1019,7 +1019,7 @@ end function Escape_Prob_log
       else
         alpha = df_new / df_cur
 
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         ! Jump to this position with probability alpha, i.e. if rnd is less than alpha
         if (rnd < alpha) then
           cur_pos = new_pos ! New position becomes the current position
@@ -1047,7 +1047,7 @@ end function Escape_Prob_log
     double precision                              :: rnd, alpha
     integer                                       :: i, count
 
-    std(1:2) = emitters_dim(1:2, emit)*0.075d0/100.d0 ! Standard deviation for the normal distribution is 0.075% of the emitter length.
+    std(1:2) = emitters_dim(1:2, emit)*0.075d0/100.0d0 ! Standard deviation for the normal distribution is 0.075% of the emitter length.
     ! This means that 68% of jumps are less than this value.
     ! The expected value of the absolute value of the normal distribution is std*sqrt(2/pi).
 
@@ -1055,7 +1055,7 @@ end function Escape_Prob_log
     ! We pick this location from a uniform distribution.
     count = 0
     do ! Infinite loop, we try to find a favorable position to start from
-      CALL RANDOM_NUMBER(cur_pos(1:2))
+      call RANDOM_NUMBER(cur_pos(1:2))
       cur_pos(1:2) = cur_pos(1:2)*emitters_dim(1:2, emit) + emitters_pos(1:2, emit)
       cur_pos(3) = 0.0d0 ! On the surface
 
@@ -1104,7 +1104,7 @@ end function Escape_Prob_log
         ! Here we have some thing like -2 < -3
         ! so alpha = -2/-3 = 2/3 = 0.67
         alpha = new_field(3) / cur_field(3)
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         ! Jump to this position with probability alpha, i.e. if rnd is less than alpha
         if (rnd < alpha) then
           cur_pos = new_pos
@@ -1149,7 +1149,7 @@ end function Escape_Prob_log
     ! We pick this location from a uniform distribution.
     count = 0
     do ! Infinite loop, we try to find a favorable position to start from
-      CALL RANDOM_NUMBER(cur_pos(1:2))
+      call RANDOM_NUMBER(cur_pos(1:2))
       cur_pos(1:2) = cur_pos(1:2)*emitters_dim(1:2, emit) + emitters_pos(1:2, emit)
       cur_pos(3) = 0.0d0 ! On the surface
 
@@ -1237,7 +1237,7 @@ end function Escape_Prob_log
           jump_a = jump_a + 1
         end if
       else
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         if (log(rnd) <= alpha) then
           cur_pos = new_pos
           sup_cur = sup_new
@@ -1323,7 +1323,7 @@ end function Escape_Prob_log
     count = 0
     do while (n_act > 0)
       do k = 1, n_act
-        CALL RANDOM_NUMBER(w_pos(1:2, k))
+        call RANDOM_NUMBER(w_pos(1:2, k))
         w_pos(1:2, k) = w_pos(1:2, k)*emitters_dim(1:2, emit) + emitters_pos(1:2, emit)
         w_pos(3, k) = 0.0d0 ! On the surface
       end do
@@ -1425,7 +1425,7 @@ end function Escape_Prob_log
           F_out(mc) = w_field(3, k)
           it_a = it_a + 1
         else
-          CALL RANDOM_NUMBER(rnd)
+          call RANDOM_NUMBER(rnd)
           if (log(rnd) <= alpha) then
             cur_pos(:, mc) = w_pos(:, k)
             sup_cur(mc) = sup_new
@@ -1663,7 +1663,7 @@ end function Escape_Prob_log
           jump_a = jump_a + 1
         end if
       else
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         if (log(rnd) <= alpha) then
           cur_pos = new_pos
           cur_angle = new_angle
@@ -1736,7 +1736,7 @@ end function Escape_Prob_log
   ! See: Haario, Heikki, Eero Saksman, and Johanna Tamminen. "An adaptive Metropolis algorithm." Bernoulli 7.2 (2001): 223-242.
   ! https://projecteuclid.org/download/pdf_1/euclid.bj/1080222083
   !subroutine Adaptive_MH_log()
-    
+
   !end subroutine
 
   ! Test the field emission module.
@@ -1789,4 +1789,4 @@ end function Escape_Prob_log
     FE_Test_Work_fun = 4.7d0
   end function FE_Test_Work_fun
 
-end Module mod_field_emission_v2
+end module mod_field_emission_v2

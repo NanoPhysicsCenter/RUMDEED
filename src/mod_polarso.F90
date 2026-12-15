@@ -13,7 +13,7 @@
 #if defined(_POLARSO_)
 
 module mod_polarso
-    
+
     ! Dependencies
     use mod_global
     use mod_verlet
@@ -152,7 +152,7 @@ contains
         end if
 
         ! call write_average_field()
-        
+
     end subroutine PL_Calculate_Field
 
     subroutine PL_Update_Field(index)
@@ -201,7 +201,7 @@ contains
             print *, 'Polarso: switching to iterative solver'
             call iterative_solve_system()
         end if
-        
+
     end subroutine solve_system
 
     subroutine direct_solve_system()
@@ -492,7 +492,7 @@ contains
                         case (0)
                             prev1 = indices(axis,1)
                             next1 = indices(axis,3)
-            
+
                             nnz_col_index(prev1) = gridPoints(move(i,-1,axis))
                             nnz_col_index(next1) = gridPoints(move(i,1,axis))
                             next_center = next1 + 1
@@ -502,7 +502,7 @@ contains
                             next1 = indices(axis,1)
                             next2 = indices(axis,2)
                             next3 = indices(axis,3)
-                            
+
                             nnz_col_index(next1) = gridPoints(move(i,1,axis))
                             nnz_col_index(next2) = gridPoints(move(i,2,axis))
                             nnz_col_index(next3) = gridPoints(move(i,3,axis))
@@ -512,11 +512,11 @@ contains
                             prev1 = indices(axis,3)
                             prev2 = indices(axis,2)
                             prev3 = indices(axis,1)
-                            
+
                             nnz_col_index(prev1) = gridPoints(move(i,-1,axis))
                             nnz_col_index(prev2) = gridPoints(move(i,-2,axis))
-                            nnz_col_index(prev3) = gridPoints(move(i,-3,axis))  
- 
+                            nnz_col_index(prev3) = gridPoints(move(i,-3,axis))
+
                             nnz_ia(g) = prev3
                     end select
                 end do
@@ -535,7 +535,7 @@ contains
         ! print *, 'Polarso: size(nnz_col_index):', size(nnz_col_index)
         ! print *, 'Polarso: size(nnz_ia):', size(nnz_ia)
         ! print *, 'Polarso: size(b):', size(b)
-        
+
     end subroutine init_matrix
 
     subroutine init_pardiso() ! DONE
@@ -559,7 +559,7 @@ contains
         iparm(6) = 0 ! 0 = write solution on x; 1 = write solution on b
         ! iparm(7) = 0 ! output number of iterative refinement steps
         iparm(8) =  20 ! maximum number of iterative refinement steps
-        iparm(9) = pardiso_tol ! tolerance = 10**(-iparm(9))	
+        iparm(9) = pardiso_tol ! tolerance = 10**(-iparm(9))
         iparm(10) = 18 ! pivoting perturbation: 13 = 10**-13; 8 = 10**-8
         iparm(11) = 1 ! 0 = no scaling; 1 = scaling
         iparm(12) = 0 ! 0 = solve linear system; 1 = solve conjugate transposed system, 2 = solve transposed system
@@ -754,7 +754,7 @@ contains
             end select
         end do
 
-    end subroutine
+    end subroutine get_finite_indices
 
 ! -----------------------------------------------------------------------------
 ! ----- Matrix operations -----------------------------------------------------
@@ -891,7 +891,7 @@ contains
         real(kind=8), dimension(3) :: first_finite_difference_3d
 
         boundaries = is_boundary(i)
-        
+
         do axis=1,3
             select case (boundaries(axis))
                 case (0) ! Inner point
@@ -956,7 +956,7 @@ contains
         integer(kind=8), intent(in) :: i
         real(kind=8), dimension(3) :: grid_coord
         real(kind=8) :: charge_voltage, r
-        
+
         grid_coord = cart_coord(i)
         r = norm2(grid_coord - charge_pos) + min_d
 
@@ -1081,7 +1081,7 @@ contains
         end do
 
     end subroutine partial_update_charge
-   
+
 ! -----------------------------------------------------------------------------
 ! ----- Indexing functions ----------------------------------------------------
 ! -----------------------------------------------------------------------------
@@ -1241,7 +1241,7 @@ contains
             end select
         end if
 
-    end function
+    end function is_emitter
 
     function is_first_layer(i)
         ! Returns 1 if point is within the first layer of the emitter and 0 otherwise
@@ -1280,12 +1280,12 @@ contains
         else
             is_inside = 0
         end if
-    end function
+    end function is_inside
 
 ! -----------------------------------------------------------------------------
 ! ----- Clean Up --------------------------------------------------------------
 ! -----------------------------------------------------------------------------
-    
+
     subroutine PL_Clean_Up() ! DONE
         integer(kind=8) :: error, phase
 
@@ -1300,7 +1300,7 @@ contains
         ! Clear pardiso memory
         print *, '  Polarso: clearing pardiso memory'
         call pardiso_phase(-1,0)
-        
+
         ! Deallocate CSR matrix
         deallocate(nnz_values)
         deallocate(nnz_col_index)
@@ -1316,7 +1316,7 @@ contains
 
         ! These should have been deallocated already in the last iteration
         if (allocated(polarso_field)) then
-            deallocate(polarso_field) 
+            deallocate(polarso_field)
         end if
         if (allocated(voltage)) then
             deallocate(voltage)
@@ -1355,7 +1355,7 @@ contains
         real(kind=8), dimension(3) :: cur_pos, ic_field, pl_field
         real(kind=8), dimension(3,2) :: lim
         real(kind=8) :: Lx, Ly, hx_temp, hy_temp
-        
+
         ! write(filename_lp_voltage, '(a15,i0,a4)') 'out/lp_voltage_',lvl,'.bin'
         write(filename_pl_field, '(a16)') 'out/pl_field.bin'
         write(filename_ic_field, '(a16)') 'out/ic_field.bin'
@@ -1364,21 +1364,21 @@ contains
         ! open(newunit=ud_lp_voltage, iostat=IFAIL, file=filename_lp_voltage, status='REPLACE', action='WRITE', access='STREAM')
         ! if (IFAIL /= 0) then
         !     print *, 'RUMDEED: Failed to open the Polarso voltage file.'
-        !     return 
+        !     return
         ! end if
 
         ! Open the field file
         open(newunit=ud_pl_field, iostat=IFAIL, file=filename_pl_field, status='REPLACE', action='WRITE', access='STREAM')
         if (IFAIL /= 0) then
             print *, 'RUMDEED: Failed to open the polarso field file.'
-            return 
+            return
         end if
 
         ! Open the field file
         open(newunit=ud_ic_field, iostat=IFAIL, file=filename_ic_field, status='REPLACE', action='WRITE', access='STREAM')
         if (IFAIL /= 0) then
             print *, 'RUMDEED: Failed to open the image charge field file.'
-            return 
+            return
         end if
 
         lim = emit_lim
@@ -1406,7 +1406,7 @@ contains
         ! close(unit=ud_lp_voltage, iostat=IFAIL, status='keep')
         close(unit=ud_pl_field, iostat=IFAIL, status='keep')
         close(unit=ud_ic_field, iostat=IFAIL, status='keep')
-        
+
     end subroutine Write_Polarso_Data
 
     function PL_Calculate_Field_At(point_pos)
@@ -1452,7 +1452,7 @@ contains
 
     end function PL_Calculate_Field_At
 
-    
+
 
     function trilinear_interpolate(x1,x2,xi,f1,f2)
         real(kind=8), intent(in) :: x1,x2,xi

@@ -66,7 +66,7 @@ contains
       else
         ! To do: Have some default section rules, like 10x10 for square emitters?
         sec = 1
-      end if 
+      end if
 
       ! Add the particle
       particles_cur_pos(:, nrPart+1)      = par_pos
@@ -120,8 +120,8 @@ contains
         particles_atom_pointer(nrAtom) = nrPart+1
         particles_inverse_pointer(nrPart+1) = nrAtom
         particles_atom_mask(nrAtom) = .true.
-        
-        write(unit=ud_density_emit_atom) par_pos(:)/length_scale, emit, nrID 
+
+        write(unit=ud_density_emit_atom) par_pos(:)/length_scale, emit, nrID
       else
         print *, 'ERROR UNKNOWN PARTICLE TYPE'
         stop
@@ -230,8 +230,8 @@ contains
       !$OMP ATOMIC UPDATE
       nrElec_remove = nrElec_remove + 1
 
-      SELECT CASE (m)
-      CASE (remove_top)
+      select case (m)
+      case (remove_top)
           !$OMP ATOMIC UPDATE
           nrPart_remove_top = nrPart_remove_top + 1
 
@@ -261,7 +261,7 @@ contains
                                           & particles_cur_vel(1, i), particles_cur_vel(2, i), particles_cur_vel(3, i), &
                                           & particles_emitter(i), particles_section(i), particles_id(i)
           !$OMP END CRITICAL(DENSITY_ABSORB_TOP)
-        CASE (remove_bot)
+        case (remove_bot)
           !$OMP ATOMIC UPDATE
           nrPart_remove_bot = nrPart_remove_bot + 1
 
@@ -273,7 +273,7 @@ contains
           write(unit=ud_density_absorb_bot) particles_cur_pos(1, i)/length_scale, particles_cur_pos(2, i)/length_scale, &
                                           & particles_emitter(i), particles_section(i), particles_id(i)
           !$OMP END CRITICAL(DENSITY_ABSORB_BOT)
-        CASE (remove_recom) ! Recombination
+        case (remove_recom) ! Recombination
           !$OMP ATOMIC UPDATE
           nrPart_remove_recom = nrPart_remove_recom + 1
 
@@ -287,36 +287,36 @@ contains
             & particles_emitter(i), particles_section(i),  particles_id(i), species_elec, &
             & cur_time/time_step*time_scale
           !$OMP END CRITICAL(DENSITY_ABSORB_RECOM)
-        CASE (remove_ion) ! Ionization
+        case (remove_ion) ! Ionization
           !$OMP ATOMIC UPDATE
           nrPart_remove_ion = nrPart_remove_ion + 1
 
           !$OMP ATOMIC UPDATE
           nrElec_remove_ion = nrElec_remove_ion + 1
-        CASE DEFAULT
+        case default
           print *, 'Error unknown remove case ', m
-      END SELECT
+      end select
 
     else if (particles_species(i) == species_ion) then
 
       !$OMP ATOMIC UPDATE
       nrIon_remove = nrIon_remove + 1
 
-      SELECT CASE (m)
-      CASE (remove_top)
+      select case (m)
+      case (remove_top)
           !$OMP ATOMIC UPDATE
           nrPart_remove_top = nrPart_remove_top + 1
 
           !$OMP ATOMIC UPDATE
           nrIon_remove_top = nrIon_remove_top + 1
-        CASE (remove_bot)
+        case (remove_bot)
           !$OMP ATOMIC UPDATE
           nrPart_remove_bot = nrPart_remove_bot + 1
 
           !$OMP ATOMIC UPDATE
           nrIon_remove_bot = nrIon_remove_bot + 1
 
-        CASE (remove_life) ! Ion lifetime expired (decay)
+        case (remove_life) ! Ion lifetime expired (decay)
           ! Counted separately from remove_top: an ion that decayed was not
           ! absorbed at the anode, and must not inflate the absorbed-particle
           ! bookkeeping.
@@ -326,7 +326,7 @@ contains
           !$OMP ATOMIC UPDATE
           nrIon_remove_life = nrIon_remove_life + 1
 
-        CASE (remove_recom) ! Recombination
+        case (remove_recom) ! Recombination
           !$OMP ATOMIC UPDATE
           nrPart_remove_recom = nrPart_remove_recom + 1
 
@@ -341,26 +341,26 @@ contains
           & cur_time/time_step*time_scale
           !$OMP END CRITICAL(DENSITY_ABSORB_RECOM)
 
-        CASE DEFAULT
+        case default
           print *, 'Error unknown remove case ', m
-      END SELECT
+      end select
 
     else if (particles_species(i) == species_atom) then
 
       !$OMP ATOMIC UPDATE
       nrAtom_remove = nrAtom_remove + 1
 
-      SELECT CASE (m)        
-        CASE (remove_ion) ! Recombination
+      select case (m)
+        case (remove_ion) ! Recombination
           !$OMP ATOMIC UPDATE
           nrPart_remove_ion = nrPart_remove_ion + 1
 
           !$OMP ATOMIC UPDATE
           nrAtom_remove_ion = nrAtom_remove_ion + 1
 
-        CASE DEFAULT
+        case default
           print *, 'Error unknown remove case ', m
-      END SELECT
+      end select
     end if
     ! Unknown species are rejected by the guard at the top of this routine.
   end subroutine Mark_Particles_Remove
@@ -385,7 +385,7 @@ contains
 
     if ((nrPart_remove > 0) .and. (nrPart > 0)) then ! Check if we have some thing to do
 
-      if ((nrPart - nrPart_remove) > 0) then ! Check if we can skip this    
+      if ((nrPart - nrPart_remove) > 0) then ! Check if we can skip this
 
         ! Re-base the per-species pointer and inverse-pointer values before the
         ! main arrays are compacted below. This must run unconditionally: the
@@ -584,7 +584,7 @@ contains
 
       nrElec_remove_top_emit(1:MAX_EMITTERS) = 0
 
-      ! call Check_Pointer_Arrays() 
+      ! call Check_Pointer_Arrays()
 
     end if
 
@@ -618,7 +618,7 @@ contains
     elecMove = 0
     ionMove = 0
     atomMove = 0
-    
+
     do i = 1,nrPart
       if (particles_mask(i) .eqv. .false.) then
         invMove = invMove + 1
@@ -656,16 +656,16 @@ contains
 
   subroutine Update_Pointer_Arrays_parallel()
     ! Generated by chatGPT but works remarkably well
- 
+
     integer :: nt, tid, i, k
     integer, allocatable :: cntInv(:),  cntElec(:),  cntIon(:),  cntAtom(:)
     integer, allocatable :: baseInv(:), baseElec(:), baseIon(:), baseAtom(:)
     integer :: invMove, elecMove, ionMove, atomMove
     integer :: nt_used  ! Team size that actually ran pass 1
     logical :: team_ok  ! Pass 2 got the same team size as pass 1
- 
+
     if (nrPart <= 0) return
- 
+
     !------------------------------
     ! Pass 1 – per‑thread counts
     !------------------------------
@@ -677,7 +677,7 @@ contains
     allocate(baseInv(nt), baseElec(nt), baseIon(nt), baseAtom(nt))
     cntInv  = 0; cntElec  = 0; cntIon  = 0; cntAtom  = 0
     baseInv = 0; baseElec = 0; baseIon = 0; baseAtom = 0
- 
+
  ! num_threads(nt) caps the team at the size of the per-thread count/base
  ! arrays, so tid never exceeds nt. It is only an upper bound, though: with
  ! OMP_DYNAMIC=true (or a thread limit) the runtime may run fewer threads.
@@ -688,13 +688,13 @@ contains
     nt_used = 1
  !$omp parallel default(none) shared(nrPart,particles_mask,particles_species, &
  !$omp& cntInv,cntElec,cntIon,cntAtom,nt_used) private(tid,i) num_threads(nt)
- 
+
        tid = 1
 #ifdef _OPENMP
        tid = omp_get_thread_num() + 1   ! 1-based index for arrays
        if (tid == 1) nt_used = omp_get_num_threads()
 #endif
- 
+
  !$omp do schedule(static)
        do i = 1, nrPart
           if (.not. particles_mask(i)) then
@@ -711,7 +711,7 @@ contains
        end do
  !$omp end do
  !$omp end parallel
- 
+
     !------------------------------
     ! Prefix sums (exclusive)
     !------------------------------
@@ -721,7 +721,7 @@ contains
        baseIon (tid) = baseIon (tid-1) + cntIon (tid-1)
        baseAtom(tid) = baseAtom(tid-1) + cntAtom(tid-1)
     end do
- 
+
     !------------------------------
     ! Pass 2 – repack / update
     !------------------------------
@@ -735,7 +735,7 @@ contains
  !$omp& particles_atom_pointer, baseInv, baseElec, baseIon, baseAtom,           &
  !$omp& nt_used, team_ok)                                                       &
  !$omp private(tid,i,k,invMove,elecMove,ionMove,atomMove) num_threads(nt_used)
- 
+
 #ifdef _OPENMP
  !$omp single
        team_ok = (omp_get_num_threads() == nt_used)
@@ -751,7 +751,7 @@ contains
        elecMove  = baseElec(tid)
        ionMove   = baseIon (tid)
        atomMove  = baseAtom(tid)
- 
+
  !$omp do schedule(static)
        do i = 1, nrPart
           if (.not. particles_mask(i)) then
@@ -765,7 +765,7 @@ contains
                 atomMove = atomMove + 1
              end select
           end if
- 
+
           select case (particles_species(i))
           case (species_elec)
              k = particles_inverse_pointer(i)
@@ -790,10 +790,10 @@ contains
     ! Team size changed between the passes (dynamic thread adjustment):
     ! pass 2 wrote nothing, so the arrays still hold the input state.
     if (.not. team_ok) call Update_Pointer_Arrays_sequential()
- 
+
     deallocate(cntInv ,cntElec ,cntIon ,cntAtom )
     deallocate(baseInv,baseElec,baseIon,baseAtom)
- 
+
  end subroutine Update_Pointer_Arrays_parallel
 
   subroutine Check_Pointer_Arrays()
@@ -855,21 +855,21 @@ contains
     integer, intent(in) :: step
     integer             :: IFAIL, i
 
-    write (ud_absorb, "(ES12.4, *(tr2, i8))", iostat=IFAIL) cur_time, step, &
+    write (ud_absorb, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
     & nrPart_remove, nrElec_remove, nrIon_remove
 
-    write (ud_absorb_top, "(ES12.4, *(tr2, i8))", iostat=IFAIL) cur_time, step, &
+    write (ud_absorb_top, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
     & nrPart_remove_top, nrElec_remove_top, nrIon_remove_top, (nrElec_remove_top_emit(i), i = 1, min(nrEmit, MAX_EMITTERS))
 
-    write (ud_absorb_bot, "(ES12.4, *(tr2, i8))", iostat=IFAIL) cur_time, step, &
+    write (ud_absorb_bot, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
     & nrPart_remove_bot, nrElec_remove_bot, nrIon_remove_bot
 
-    write (ud_absorb_recom, "(ES12.4, *(tr2, i8))", iostat=IFAIL) cur_time, step, &
+    write (ud_absorb_recom, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
     & nrPart_remove_recom, nrElec_remove_recom, nrIon_remove_recom
 
     ! Ions removed because their lifetime expired (remove_life). Same columns
     ! as the files above; only ions decay, so the electron column is always 0.
-    write (ud_absorb_life, "(ES12.4, *(tr2, i8))", iostat=IFAIL) cur_time, step, &
+    write (ud_absorb_life, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
     & nrPart_remove_life, 0, nrIon_remove_life
   end subroutine Write_Absorbed
 
@@ -897,8 +897,8 @@ contains
     ! Write the total current along with other data
     ramo_cur = sum(ramo_current) / cur_scale
     write(unit=ud_ramo, &
-    & fmt="(ES12.4, tr2, i8, tr2, ES12.4, tr2, ES12.4, tr2, i8, tr2, i8, tr2, i8, tr2, ES12.4, tr2, &
-    & ES12.4, tr2, ES12.4, tr2, ES12.4, *(tr2, ES12.4))", &
+    & fmt='(ES12.4, tr2, i8, tr2, ES12.4, tr2, ES12.4, tr2, i8, tr2, i8, tr2, i8, tr2, ES12.4, tr2, &
+    & ES12.4, tr2, ES12.4, tr2, ES12.4, *(tr2, ES12.4))', &
     & iostat=IFAIL) &
     & cur_time, step, ramo_cur, V_d, nrPart, nrElec, nrIon, avg_mob, avg_part_speed, &
     & avg_elec_speed, avg_ion_speed, (ramo_current(i), i = 1, nrSpecies)
@@ -913,7 +913,7 @@ contains
     integer, parameter               :: N_steps = 1
     double precision, dimension(1:3) :: par_pos
 
-    if (write_position_file .eqv. .True.) then
+    if (write_position_file .eqv. .true.) then
       if (step == 1) then
         ! Write at the start of the file the total number of time steps
         write(unit=ud_pos) steps, N_steps
@@ -951,7 +951,7 @@ contains
     character(len=128)               :: filename
 
     ! Check if we are writing a position file
-    if (write_position_file .eqv. .True.) then
+    if (write_position_file .eqv. .true.) then
 
       ! Write position out every N_steps
       if (mod(step, N_steps) == 0) then
@@ -973,7 +973,7 @@ contains
           ! Get particle species, i.e. electron, ion, hole, ...
           par_species = particles_species(i)
 
-          write(unit=ud_pos_data, fmt="(ES12.4, ES12.4, ES12.4, i2, ES12.4, ES12.4, ES12.4, ES12.4)", iostat=IFAIL) &
+          write(unit=ud_pos_data, fmt='(ES12.4, ES12.4, ES12.4, i2, ES12.4, ES12.4, ES12.4, ES12.4)', iostat=IFAIL) &
             par_pos(1), par_pos(2), par_pos(3), par_species, par_vel(1), par_vel(2), par_vel(3), par_speed
         end do
 
@@ -981,7 +981,7 @@ contains
         close(unit=ud_pos_data, iostat=IFAIL, status='keep')
       end if
     end if
-  end subroutine
+  end subroutine Write_Position_XYZ_Step
 
   !-----------------------------------------------------------------------------
   ! Write recombination data
@@ -1018,7 +1018,7 @@ contains
         open(newunit=ud_atom_pos, iostat=IFAIL, file=filename, status='REPLACE', action='WRITE', access='STREAM')
         if (IFAIL /= 0) then
           print *, 'RUMDEED: Failed to open the atom position file.'
-          return 
+          return
         end if
         ! Write data
         do k = 1, nrAtom
@@ -1039,7 +1039,7 @@ contains
         close(unit=ud_atom_pos, iostat=IFAIL, status='keep')
       end if
     end if
-  end subroutine Sample_Atom_Position 
+  end subroutine Sample_Atom_Position
 
   subroutine Sample_Elec_Position(step)
     integer, intent(in) :: step
@@ -1088,7 +1088,7 @@ contains
         open(newunit=ud_elec_pos, iostat=IFAIL, file=filename, status='REPLACE', action='WRITE', access='STREAM')
         if (IFAIL /= 0) then
           print *, 'RUMDEED: Failed to open the electron position file.'
-          return 
+          return
         end if
         ! Write data
         do i = 1, nrPart
@@ -1128,7 +1128,7 @@ contains
       end if
 
       ! The first line in the file is the number of particles
-      write(unit=ud_part_data, fmt="(i8)", iostat=IFAIL) nrElec
+      write(unit=ud_part_data, fmt='(i8)', iostat=IFAIL) nrElec
 
       ! All the other lines are data about the particles, with each particle on its
       ! own line.
@@ -1152,7 +1152,7 @@ contains
         end if
 
         ! The first line in the file is the number of particles
-        write(unit=ud_elec_data, fmt="(i8)", iostat=IFAIL) nrElec
+        write(unit=ud_elec_data, fmt='(i8)', iostat=IFAIL) nrElec
 
         ! All the other lines are data about the particles, with each particle on its
         ! own line.
@@ -1179,7 +1179,7 @@ contains
         end if
 
         ! The first line in the file is the number of particles
-        write(unit=ud_ion_data, fmt="(i8)", iostat=IFAIL) nrIon
+        write(unit=ud_ion_data, fmt='(i8)', iostat=IFAIL) nrIon
 
         ! All the other lines are data about the particles, with each particle on its
         ! own line.
@@ -1195,7 +1195,7 @@ contains
         close(unit=ud_ion_data, iostat=IFAIL, status='keep')
       end if
     end if
-  end subroutine
+  end subroutine Write_Particle_Data
 
   ! ----------------------------------------------------------------------------
   ! Record the life time of particles.
@@ -1226,7 +1226,7 @@ contains
 
       end if
     end do
-  end subroutine
+  end subroutine record_lifetime
 
 
   ! ----------------------------------------------------------------------------

@@ -5,15 +5,15 @@
 ! 20.06.18                                  !
 !-------------------------------------------!
 
-Module mod_field_emission_2D
+module mod_field_emission_2D
   use mod_global
   use mod_verlet
   use mod_pair
   use mod_field_emission_v2, only: E_zunit_planar
   implicit none
 
-  PRIVATE
-  PUBLIC :: Init_Field_Emission_2D, Clean_Up_Field_Emission_2D
+  private
+  public :: Init_Field_Emission_2D, Clean_Up_Field_Emission_2D
 
   ! ----------------------------------------------------------------------------
   ! Variables
@@ -79,7 +79,7 @@ contains
     ! Ramo E_z, the emitter is planar
     ptr_E_zunit => E_zunit_planar
 
-    SELECT CASE (EMISSION_MODE)
+    select case (EMISSION_MODE)
     case(EMISSION_FIELD_2D_2DEG_C)
       ptr_Elec_Supply => Elec_Supply_2DEG_C
       ptr_Escape_Prob => Escape_Prob_2DEG_C
@@ -92,7 +92,7 @@ contains
     case(EMISSION_FIELD_2D_DIRAC_NC)
       ptr_Elec_Supply => Elec_Supply_DIRAC_NC
       ptr_Escape_Prob => Escape_Prob_DIRAC_NC
-    END SELECT
+    end select
   end subroutine Init_Field_Emission_2D
 
   subroutine Clean_Up_Field_Emission_2D()
@@ -129,7 +129,7 @@ contains
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, "(E14.6, *(tr8, i6))", iostat=IFAIL) cur_time, step, posInit, &
+    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, posInit, &
     & nrEmitted, nrElec, (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Field_Emission
 
@@ -197,7 +197,7 @@ contains
       df_avg = df_avg + D_f
       F_avg(3) = F_avg(3) + F ! Average z-field at the emission sites
 
-      CALL RANDOM_NUMBER(rnd)
+      call RANDOM_NUMBER(rnd)
       if (rnd <= D_f) then
         par_pos(3) = 1.0d0*length_scale
         !$OMP CRITICAL(EMIT_PAR)
@@ -220,7 +220,7 @@ contains
       F_avg = F_avg / N_sup
     end if
 
-    write (ud_debug, "(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, i8, tr2, E16.8)", iostat=IFAIL) &
+    write (ud_debug, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, i8, tr2, E16.8)', iostat=IFAIL) &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, df_avg
 
     posInit = posInit + nrElecEmit
@@ -399,7 +399,7 @@ contains
     double precision, dimension(1:3) :: field
 
     ! Uniform position on the emitter
-    CALL RANDOM_NUMBER(pos_out(1:2))
+    call RANDOM_NUMBER(pos_out(1:2))
     pos_out(1:2) = pos_out(1:2)*emitters_dim(1:2, emit) + emitters_pos(1:2, emit)
     pos_out(3) = 0.0d0 ! On the surface
 
@@ -430,7 +430,7 @@ contains
     ! Get a random position on the surface
     count = 0
     do ! Infinite loop
-      CALL RANDOM_NUMBER(cur_pos(1:2))
+      call RANDOM_NUMBER(cur_pos(1:2))
       cur_pos(1:2) = cur_pos(1:2)*emitters_dim(1:2, emit) + emitters_pos(1:2, emit)
       cur_pos(3) = 0.0d0 ! On the surface
 
@@ -489,7 +489,7 @@ contains
           alpha = 1.0d0 ! df_cur == 0: always accept to keep the walk moving
         end if
 
-        CALL RANDOM_NUMBER(rnd)
+        call RANDOM_NUMBER(rnd)
         if (rnd < alpha) then
           cur_pos = new_pos ! New position becomes the current position
           df_cur = df_new
@@ -559,4 +559,4 @@ contains
     end if
   end subroutine check_limits_metro_rec
 
-end Module mod_field_emission_2D
+end module mod_field_emission_2D
