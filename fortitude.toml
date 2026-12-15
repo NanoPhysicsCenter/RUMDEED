@@ -1,0 +1,27 @@
+[check]
+preview = true
+extend-select = [
+  "S103",                                       # space around ::
+  "S233",                                       # lowercase keywords
+  "S291",                                       # no bare decimal: 100.0d0, not 100.d0
+  "MOD021",                                     # ==, /=, <, ... instead of .eq., .ne., .lt., ...
+  "MOD051",                                     # superfluous save in modules
+  "OB012", "OB013", "OB071",                    # equivalence, block data, forall
+  "OB081", "OB091", "OB092", "OB093", "OB094",  # arithmetic if, labelled do loops
+]
+ignore = [
+  "S001",     # line-too-long
+  "S271",     # unsorted-uses
+  "MOD011",   # (/ ... /) array literals are the project style
+  "PORT011",  # kind=8 is the project style
+  "C121",     # bare `use` (no only clause) is the project style
+]
+line-length = 132
+target-std = "f2023"
+extend-exclude = ["src/kdtree2", "src/* copy.F90"]
+
+[check.per-file-ignores]
+"src/mod_polynomialroots.F90" = ["S103", "S233"]  # third-party code, uppercase style
+
+[check.strings]
+quotes = "single"
