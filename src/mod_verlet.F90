@@ -828,8 +828,8 @@ contains
         ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
         !
         r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
-        !r = sqrt( dot_product(diff, diff) ) + coulomb_softening**2
-        !r = NORM2(diff) + coulomb_softening**2
+        !r = sqrt( dot_product(diff, diff) + coulomb_softening**2 )
+        !r = NORM2( (/ diff, coulomb_softening /) )
 
         ! Calculate the Coulomb force
         ! F = (r_1 - r_2) / |r_1 - r_2|^3
@@ -1614,8 +1614,7 @@ contains
     ! thread -- correct but slower than it looks -- and if a user enables
     ! OMP_NESTED=true / OMP_MAX_ACTIVE_LEVELS=2 the teams multiply and the
     ! run slows down dramatically. Callers inside a parallel context must use
-    ! a serial helper or restructure the loop. See the audit notes in
-    ! issues_qwen_291126.md (M-5).
+    ! a serial helper or restructure the loop (audit M-5).
     ! ------------------------------------------------------------------------
     double precision, dimension(1:3)                       :: Calc_Field_at
     double precision, dimension(1:3), intent(in)           :: pos_xyz
@@ -1659,8 +1658,8 @@ contains
       ! Calculate the distance between the two particles
       diff = pos_1 - pos_2
       r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
-      !r = sqrt( dot_product(diff, diff) ) + coulomb_softening**2
-      !r = NORM2(diff) + coulomb_softening**2 ! distance + guard against r = 0 (division by zero)
+      !r = sqrt( dot_product(diff, diff) + coulomb_softening**2 )
+      !r = NORM2( (/ diff, coulomb_softening /) )
 
       ! Calculate the Coulomb force
       ! F = (r_1 - r_2) / |r_1 - r_2|^3
