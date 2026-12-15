@@ -532,6 +532,25 @@ module mod_global
 
 contains
 
+  ! ----------------------------------------------------------------------------
+  ! Count one Fowler-Nordheim l > 1 clamp (the t_y clamp sites in the emission
+  ! modules) and return .true. only for the first clamp of the run, so the
+  ! caller prints that one live; main.F90 reports the total at the end.
+  ! The atomic capture lets exactly one thread see the flag as .false.
+  logical function FN_l_Clamp_First()
+    logical :: was_printed
+
+    !$OMP ATOMIC UPDATE
+    nrFN_l_clamped = nrFN_l_clamped + 1
+
+    !$OMP ATOMIC CAPTURE
+    was_printed = fn_l_clamp_printed
+    fn_l_clamp_printed = .true.
+    !$OMP END ATOMIC
+
+    FN_l_Clamp_First = .not. was_printed
+  end function FN_l_Clamp_First
+
   ! Flush all files to disk
   subroutine Flush_Data()
    flush(ud_pos)

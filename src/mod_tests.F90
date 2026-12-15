@@ -1839,6 +1839,8 @@ contains
 
     double precision, dimension(1:3) :: pos
     double precision                 :: F
+    integer(kind=8)                  :: nr_clamp_before
+    logical                          :: printed_before
 
     print *, 'Starting Fowler-Nordheim function test'
 
@@ -1875,6 +1877,20 @@ contains
     ! clamps l to 1, and v_y = 1 - 1 + 1/6 * 1 * log(1) = 0
     F = -1.0d12 ! V/m
     call Assert_Close(v_y(F, pos, 1), 0.0d0, 'FN: v_y clamps to 0 above the barrier maximum')
+
+    ! t_y clamps l the same way: t_y = 1 + 1*(1/9 - 1/18*log(1)) = 10/9. Every
+    ! clamp is counted, but only the first one of the run is printed live
+    ! (FN_l_Clamp_First). Save and restore the run-wide state so the test does
+    ! not show up in the end-of-run clamp report.
+    nr_clamp_before = nrFN_l_clamped
+    printed_before = fn_l_clamp_printed
+    fn_l_clamp_printed = .false.
+    call Assert_Close(t_y(F, pos, 1), 10.0d0/9.0d0, 'FN: t_y clamps to 10/9 above the barrier maximum')
+    call Assert_True(fn_l_clamp_printed, 'FN: the first l > 1 clamp is printed')
+    call Assert_True((.not. FN_l_Clamp_First()), 'FN: later l > 1 clamps are not printed')
+    call Assert_True((nrFN_l_clamped == nr_clamp_before + 2), 'FN: every l > 1 clamp is counted')
+    nrFN_l_clamped = nr_clamp_before
+    fn_l_clamp_printed = printed_before
 
     image_charge = .false.
 
