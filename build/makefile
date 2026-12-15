@@ -240,7 +240,7 @@ mod_tests.o: ../src/mod_tests.F90 mod_global.mod mod_verlet.mod mod_pair.mod mod
 mod_tests.mod: mod_tests.o
 	@true
 
-mod_photo_emission.o: ../src/mod_photo_emission.f90 mod_global.mod mod_verlet.mod mod_pair.mod mod_velocity.mod mod_polarso.mod
+mod_photo_emission.o: ../src/mod_photo_emission.f90 mod_global.mod mod_verlet.mod mod_pair.mod mod_velocity.mod mod_polarso.mod mod_work_function.mod
 		$(FC) -c $(FFLAGS) $(MKL_LIBS) ../src/mod_photo_emission.f90
 
 mod_photo_emission.mod: mod_photo_emission.o

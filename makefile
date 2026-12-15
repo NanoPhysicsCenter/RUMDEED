@@ -7,13 +7,13 @@
 all:
 	cd build; make all
 clean:
-	cd build; make clean; cd ../doc; make clean
+	cd build && make clean && cd ../docs && make clean
 test:
 	cd tests; ./compilers.py
 install:
 	cd build; make install
 doc:
-	cd doc; make all
+	cd docs && make html
 cuba:
 	cd cuba; ./install-cuba.sh
 docs:
