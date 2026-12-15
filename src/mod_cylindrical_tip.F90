@@ -1950,13 +1950,14 @@ subroutine Do_Surface_Integration(N_sup)
     if (image_charge .eqv. .true.) then
       l = l_const * (-1.0d0*F) / w_theta_pos_tip(pos)**2 ! l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
       if (l > 1.0d0) then
-        ! Clamp exactly like v_y above and only count the clamp. This is called
-        ! for every sampled emitter point and l exceeds 1 routinely at high
-        ! fields, where the approximation is simply out of range. The former
-        ! print statements produced millions of lines of output and one of them
-        ! even read t_y before it was assigned.
-        !$OMP ATOMIC UPDATE
-        nrFN_l_clamped = nrFN_l_clamped + 1
+        ! Clamp exactly like v_y above and count the clamp (audit B2). l exceeds 1
+        ! routinely at high fields, where the approximation is out of range, so
+        ! only the first clamp of the run is printed; main.F90 reports the total.
+        if (FN_l_Clamp_First()) then
+          print *, 'Error: l > 1.0'
+          print *, 'l = ', l, ', F = ', F
+          print *, 'x = ', pos(1), 'y = ', pos(2)
+        end if
         l = 1.0d0
       end if
 

@@ -1568,12 +1568,15 @@ double precision function t_y(F, pos)
   if (image_charge .eqv. .true.) then
     l = l_const * (-1.0d0*F) / w_theta_pos_tip(pos)**2 ! l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
     if (l > 1.0d0) then
-      print *, 'Error: l > 1.0'
-      print *, 'l = ', l, ', F = ', F, ', t_y = ', t_y
-      print *, 'x = ', pos(1)/length_scale, 'y = ', pos(2)/length_scale, ' z = ,', pos(3)/length_scale
+      ! Clamp exactly like v_y above and count the clamp (audit B2). l exceeds 1
+      ! routinely at high fields, where the approximation is out of range, so
+      ! only the first clamp of the run is printed; main.F90 reports the total.
+      if (FN_l_Clamp_First()) then
+        print *, 'Error: l > 1.0'
+        print *, 'l = ', l, ', F = ', F
+        print *, 'x = ', pos(1)/length_scale, 'y = ', pos(2)/length_scale, ' z = ', pos(3)/length_scale
+      end if
       l = 1.0d0
-      !call Write_Current_Position()
-      !stop
     end if
 
     t_y = 1.0d0 + l*(1.0d0/9.0d0 - 1.0d0/18.0d0*log(l))
