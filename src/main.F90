@@ -547,6 +547,7 @@ contains
     nrPart_remove_bot = 0
     nrPart_remove_recom = 0
     nrPart_remove_ion = 0
+    nrPart_remove_life = 0
     nrElec_remove_top = 0
     nrElec_remove_bot = 0
     nrElec_remove_recom = 0
@@ -554,6 +555,7 @@ contains
     nrIon_remove_top  = 0
     nrIon_remove_bot  = 0
     nrIon_remove_recom = 0
+    nrIon_remove_life = 0
     nrAtom_remove_ion = 0
 
     nrPart_dropped = 0
@@ -638,6 +640,12 @@ contains
     open(newunit=ud_absorb_recom, iostat=IFAIL, file='out/absorbed_recom.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file absorbed_recom.dt. ABORTING'
+      stop
+    end if
+
+    open(newunit=ud_absorb_life, iostat=IFAIL, file='out/absorbed_life.dt', status='REPLACE', action='write')
+    if (IFAIL /= 0) then
+      print *, 'RUMDEED: Failed to open file absorbed_life.dt. ABORTING'
       stop
     end if
 
@@ -1006,6 +1014,7 @@ contains
     close(unit=ud_absorb_top, status='keep')
     close(unit=ud_absorb_bot, status='keep')
     close(unit=ud_absorb_recom, status='keep')
+    close(unit=ud_absorb_life, status='keep')
     close(unit=ud_ramo, status='keep')
     close(unit=ud_ramo_sec, status='keep')
     close(unit=ud_ionization_data, status='keep')
