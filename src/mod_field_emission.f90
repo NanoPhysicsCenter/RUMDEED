@@ -76,7 +76,6 @@ contains
   end subroutine Clean_Up_Field_Emission
 
   !-----------------------------------------------------------------------------
-  ! This subroutine gets called from main when the emitters should emit the electrons
   ! Local copy of the planar E_z unit vector (same as E_zunit_planar in
   ! mod_field_emission_v2 / mod_photo_emission / mod_field_thermo_emission).
   ! Defined locally instead of importing one of those modules because they
@@ -92,6 +91,8 @@ contains
 
   end function E_zunit_planar
 
+  !-----------------------------------------------------------------------------
+  ! This subroutine gets called from main when the emitters should emit the electrons
   subroutine Do_Field_Emission(step)
     integer, intent(in) :: step
     integer             :: i, IFAIL
