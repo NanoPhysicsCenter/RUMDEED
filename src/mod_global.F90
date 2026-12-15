@@ -83,8 +83,11 @@ module mod_global
   ! symbol. At the default 0.01 nm the softened force differs from pure
   ! Coulomb by <0.02% even at a 1 nm separation and is negligible beyond, so
   ! it is inert at the nanometre separations that matter in 10-100 nm devices
-  ! while still guarding the division by zero. (It used to be length_scale =
-  ! 1 nm, which suppressed the force by ~65% at a 1 nm separation.) A compile-
+  ! while still guarding the division by zero. It replaces the old guard
+  ! r = |diff| + length_scale**2, which added an area (1e-18 m**2) to a
+  ! distance: dimensionally inconsistent and, numerically, no softening at
+  ! all. Do not set eps to length_scale (1 nm): that suppresses the force by
+  ! ~65% at a 1 nm separation. A compile-
   ! time parameter, not a namelist variable: it is read inside pure functions
   ! (e.g. Cyl_IC_Force, field_E_planar) and OpenMP default(none) / OpenACC
   ! kernels, where a runtime module variable would be illegal or need explicit

@@ -828,8 +828,8 @@ contains
         ! units are consistent) suppresses 1/r**3 as the separation goes to zero.
         !
         r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
-        !r = sqrt( dot_product(diff, diff) ) + coulomb_softening**2
-        !r = NORM2(diff) + coulomb_softening**2
+        !r = sqrt( dot_product(diff, diff) + coulomb_softening**2 )
+        !r = NORM2( (/ diff, coulomb_softening /) )
 
         ! Calculate the Coulomb force
         ! F = (r_1 - r_2) / |r_1 - r_2|^3
@@ -1688,8 +1688,8 @@ contains
       ! Calculate the distance between the two particles
       diff = pos_1 - pos_2
       r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
-      !r = sqrt( dot_product(diff, diff) ) + coulomb_softening**2
-      !r = NORM2(diff) + coulomb_softening**2 ! distance + guard against r = 0 (division by zero)
+      !r = sqrt( dot_product(diff, diff) + coulomb_softening**2 )
+      !r = NORM2( (/ diff, coulomb_softening /) )
 
       ! Calculate the Coulomb force
       ! F = (r_1 - r_2) / |r_1 - r_2|^3
