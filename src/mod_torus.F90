@@ -177,6 +177,7 @@ subroutine Create_KD_Tree()
     character (len=*), parameter :: filename_meshdata_1V = "Torus_mesh_data_1V.txt"
     character (len=*), parameter :: filename_imagedata = "image_charge_data_torus.txt"
     integer                      :: IFAIL
+    character(len=256)           :: iomsg
     integer                      :: ud_meshdata, ud_meshdata_1V, ud_imagedata
     integer                      :: n_points, k
     double precision             :: max_z
@@ -186,14 +187,19 @@ subroutine Create_KD_Tree()
     open(newunit=ud_meshdata, iostat=IFAIL, file=filename_meshdata, status='OLD', action='READ')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_meshdata
-      stop
+      error stop 1
     end if
 
     ! Count the number of lines in the file
     n_points = 0
     do
       read(ud_meshdata, *, iostat=IFAIL)
-      if (IFAIL /= 0) exit
+      if (IFAIL < 0) exit ! End of file (a negative IOSTAT means EOF)
+      if (IFAIL > 0) then ! A read error mid-file, not the end
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata
+        print *, IFAIL
+        error stop 1
+      end if
       n_points = n_points + 1
     end do
 
@@ -206,7 +212,13 @@ subroutine Create_KD_Tree()
 
     ! Read the file into the array and scale the coordinates from mm to m
     do k = 1, n_points
-      read(ud_meshdata, *) kd_mesh(1, k), kd_mesh(2, k), kd_mesh(3, k), kd_data(1, k), kd_data(2, k), kd_data(3, k)
+      read(ud_meshdata, *, iostat=IFAIL, iomsg=iomsg) kd_mesh(1, k), kd_mesh(2, k), kd_mesh(3, k), kd_data(1, k), kd_data(2, k), kd_data(3, k)
+      if (IFAIL /= 0) then
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata
+        print *, IFAIL
+        print *, iomsg
+        error stop 1
+      end if
     
       ! Convert from mm to m
       kd_mesh(:, k) = kd_mesh(:, k) * 1.0d-3
@@ -240,14 +252,19 @@ subroutine Create_KD_Tree()
     open(newunit=ud_meshdata_1V, iostat=IFAIL, file=filename_meshdata_1V, status='OLD', action='READ')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_meshdata_1V
-      stop
+      error stop 1
     end if
 
     ! Count the number of lines in the file
     n_points = 0
     do
       read(ud_meshdata_1V, *, iostat=IFAIL)
-      if (IFAIL /= 0) exit
+      if (IFAIL < 0) exit ! End of file (a negative IOSTAT means EOF)
+      if (IFAIL > 0) then ! A read error mid-file, not the end
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata_1V
+        print *, IFAIL
+        error stop 1
+      end if
       n_points = n_points + 1
     end do
 
@@ -260,8 +277,14 @@ subroutine Create_KD_Tree()
 
     ! Read the file into the array and scale the coordinates from mm to m
     do k = 1, n_points
-      read(ud_meshdata_1V, *) kd_mesh_1V(1, k), kd_mesh_1V(2, k), kd_mesh_1V(3, k), &
+      read(ud_meshdata_1V, *, iostat=IFAIL, iomsg=iomsg) kd_mesh_1V(1, k), kd_mesh_1V(2, k), kd_mesh_1V(3, k), &
                               kd_data_1V(1, k), kd_data_1V(2, k), kd_data_1V(3, k)
+      if (IFAIL /= 0) then
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_meshdata_1V
+        print *, IFAIL
+        print *, iomsg
+        error stop 1
+      end if
     
       ! Convert from mm to m
       kd_mesh_1V(:, k) = kd_mesh_1V(:, k) * 1.0d-3
@@ -296,14 +319,19 @@ subroutine Create_KD_Tree()
     open(newunit=ud_imagedata, iostat=IFAIL, file=filename_imagedata, status='OLD', action='READ')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_imagedata
-      stop
+      error stop 1
     end if
 
     ! Count the number of lines in the file
     n_points = 0
     do
       read(ud_imagedata, *, iostat=IFAIL)
-      if (IFAIL /= 0) exit
+      if (IFAIL < 0) exit ! End of file (a negative IOSTAT means EOF)
+      if (IFAIL > 0) then ! A read error mid-file, not the end
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_imagedata
+        print *, IFAIL
+        error stop 1
+      end if
       n_points = n_points + 1
     end do
 
@@ -318,8 +346,14 @@ subroutine Create_KD_Tree()
     ! Read the file into the array and scale the coordinates from mm to m
     ! Columns are: ix, iy, iz, iq, ex, ey, ez
     do k = 1, n_points
-      read(ud_imagedata, *) kd_image_pos(1, k), kd_image_pos(2, k), kd_image_pos(3, k), &
+      read(ud_imagedata, *, iostat=IFAIL, iomsg=iomsg) kd_image_pos(1, k), kd_image_pos(2, k), kd_image_pos(3, k), &
                               kd_image_q(k), kd_elec_pos(1, k), kd_elec_pos(2, k), kd_elec_pos(3, k)
+      if (IFAIL /= 0) then
+        print '(a, a)', 'RUMDEED: ERROR reading file ', filename_imagedata
+        print *, IFAIL
+        print *, iomsg
+        error stop 1
+      end if
 
       ! Data file uses meters (no unit conversion needed)
 
@@ -427,7 +461,7 @@ subroutine Calc_E_Along_Top(per)
   open(newunit=ud_cyl_around, iostat=IFAIL, file=filename_cyl_circle, status='REPLACE', action='WRITE')
   if (IFAIL /= 0) then
     print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_circle
-    stop
+    error stop 1
   end if
 
   ! Write data to file
@@ -508,7 +542,7 @@ subroutine Calc_E_Around_Top(per)
   open(newunit=ud_cyl_around, iostat=IFAIL, file=filename_cyl_circle, status='REPLACE', action='WRITE')
   if (IFAIL /= 0) then
     print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_cyl_circle
-    stop
+    error stop 1
   end if
 
   ! Write data to file

@@ -1951,6 +1951,7 @@ end function folded_normal_dist
   ! Read the Cross Section from a file
 subroutine Read_Cross_Section()
   integer                      :: IFAIL, ud_cross, i, n
+  character(len=256)           :: iomsg
   character (len=*), parameter :: filename_tot="N2-tot-cross.txt"
   character (len=*), parameter :: filename_ion="N2-ion-cross.txt"
 
@@ -1958,14 +1959,19 @@ subroutine Read_Cross_Section()
   open(newunit=ud_cross, iostat=IFAIL, file=filename_tot, status='OLD', action='READ')
   if (IFAIL /= 0) then
     print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_tot
-    stop
+    error stop 1
   end if
 
   ! Count the number of lines in the file
   n = 0
   do
     read(ud_cross, *, iostat=IFAIL)
-    if (IFAIL /= 0) exit
+    if (IFAIL < 0) exit ! End of file (a negative IOSTAT means EOF)
+    if (IFAIL > 0) then ! A read error mid-file, not the end
+      print '(a, a)', 'RUMDEED: ERROR reading file ', filename_tot
+      print *, IFAIL
+      error stop 1
+    end if
     n = n + 1
   end do
 
@@ -1977,7 +1983,13 @@ subroutine Read_Cross_Section()
 
   ! Read the file into the array
   do i = 1, n
-    read(ud_cross, *) N2_tot_cross(i, 1), N2_tot_cross(i, 2)
+    read(ud_cross, *, iostat=IFAIL, iomsg=iomsg) N2_tot_cross(i, 1), N2_tot_cross(i, 2)
+    if (IFAIL /= 0) then
+      print '(a, a)', 'RUMDEED: ERROR reading file ', filename_tot
+      print *, IFAIL
+      print *, iomsg
+      error stop 1
+    end if
   end do
 
   ! Close the file
@@ -1992,14 +2004,19 @@ subroutine Read_Cross_Section()
   open(newunit=ud_cross, iostat=IFAIL, file=filename_ion, status='OLD', action='READ')
   if (IFAIL /= 0) then
     print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file ', filename_ion
-    stop
+    error stop 1
   end if
 
   ! Count the number of lines in the file
   n = 0
   do
     read(ud_cross, *, iostat=IFAIL)
-    if (IFAIL /= 0) exit
+    if (IFAIL < 0) exit ! End of file (a negative IOSTAT means EOF)
+    if (IFAIL > 0) then ! A read error mid-file, not the end
+      print '(a, a)', 'RUMDEED: ERROR reading file ', filename_ion
+      print *, IFAIL
+      error stop 1
+    end if
     n = n + 1
   end do
 
@@ -2011,7 +2028,13 @@ subroutine Read_Cross_Section()
 
   ! Read the file into the array
   do i = 1, n
-    read(ud_cross, *) N2_ion_cross(i, 1), N2_ion_cross(i, 2)
+    read(ud_cross, *, iostat=IFAIL, iomsg=iomsg) N2_ion_cross(i, 1), N2_ion_cross(i, 2)
+    if (IFAIL /= 0) then
+      print '(a, a)', 'RUMDEED: ERROR reading file ', filename_ion
+      print *, IFAIL
+      print *, iomsg
+      error stop 1
+    end if
   end do
 
   ! Close the file
