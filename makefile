@@ -19,4 +19,4 @@ cuba:
 docs:
 	cd docs; make html; make latexpdf
 format:
-	fortitude check --git-staged --respect-gitignore
+	fortitude check --fix --git-staged --respect-gitignore
