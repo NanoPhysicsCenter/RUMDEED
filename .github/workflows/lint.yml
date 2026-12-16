@@ -1,0 +1,32 @@
+name: lint
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  fortitude:
+    runs-on: ubuntu-latest
+    name: fortitude
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install fortitude
+        # Pinned so new upstream rules don't start failing CI unannounced.
+        run: pip install fortitude-lint==0.9.2
+
+      - name: Lint Fortran sources
+        # Style and file selection come from fortitude.toml. The rules ignored
+        # here still have older violations in src/ that can't be auto-fixed;
+        # drop a code from the list once its violations are cleaned up.
+        run: >
+          fortitude check --output-format github
+          --ignore C002,C003,C011,C061,C081,C122,C131,C141,C181,C191,OB031,PORT012
+          src

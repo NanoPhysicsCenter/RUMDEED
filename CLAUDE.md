@@ -53,6 +53,7 @@ fortitude check --fix src/mod_foo.F90             # safe auto-fixes (formatting,
 - `src/` still has older violations that can't be auto-fixed (unchecked `stat`, missing `external` in `implicit none`, `select case` without `case default`). Don't add new ones, and don't rewrite unrelated code just to clear old ones.
 - `--fix` changes `#include "x.inc"` to single quotes, which cpp rejects. Put `! allow(bad-quote-string)` on the line before every `#include` (as in `mod_verlet.F90`), and check that `#` lines are unchanged after a fix.
 - Suppress a single finding with an `! allow(<rule-name>)` comment, not by editing `fortitude.toml`. Change the config only for a project-wide style decision.
+- CI (`.github/workflows/lint.yml`) runs fortitude 0.9.2 on `src/` and fails on any violation, except for the rules on its `--ignore` list (the ones with older violations still in `src/`). When the last violation of one of those rules is fixed, remove the rule from that list.
 
 ## Running
 
