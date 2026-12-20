@@ -316,7 +316,7 @@ subroutine Create_KD_Tree()
       print *, 'RUMDEED: ERROR The maximum z-coordinate in the mesh data is not equal to the height of the simulation box'
       print *, 'max_z = ', max_z, ' m'
       print *, 'box_dim(3) = ', box_dim(3), ' m'
-      stop
+      error stop 1
     end if
 
     ! Close the file
@@ -376,7 +376,7 @@ subroutine Create_KD_Tree()
       print *, 'RUMDEED: ERROR The maximum z-coordinate in the 1V mesh data is not equal to the height of the simulation box'
       print *, 'max_z = ', max_z, ' m'
       print *, 'box_dim(3) = ', box_dim(3), ' m'
-      stop
+      error stop 1
     end if
 
     ! Close the file
@@ -388,7 +388,7 @@ subroutine Create_KD_Tree()
     ! Check if the kd-tree was created successfully
     if (.not. associated(kd_tree_1V)) then
       print *, 'RUMDEED: ERROR The kd-tree was not created successfully'
-      stop
+      error stop 1
     end if
 
     ! Read the image charge data from file
@@ -712,7 +712,7 @@ subroutine Do_Field_Emission_Cylinder(step)
           print *, 'F = ', F
           print *, 'par_pos = ', par_pos
           print *, 'sec = ', sec
-          stop
+          error stop 1
         else
           D_f = Escape_Prob_log(F_norm, par_pos)
           !D_f = Escape_Prob(F_norm, par_pos)
@@ -913,7 +913,7 @@ subroutine Metropolis_Hastings_cyl_tip(ndim_in, F_out, F_norm_out, pos_xyz_out, 
 
       if (k > 100000) then
         print *, 'RUMDEED: ERROR Cannot find a favorable starting position (Metropolis_Hastings_cyl_tip)'
-        stop
+        error stop 1
       end if
     end do
 
@@ -1252,7 +1252,7 @@ subroutine Jump_MH(pos_cur, sec_cur, pos_new, sec_new)
     else
         print *, 'RUMDEED: Error Unknown section (Jump_MH)'
         print *, 'sec_cur = ', sec_cur
-        stop
+        error stop 1
     end if
 end subroutine Jump_MH
 

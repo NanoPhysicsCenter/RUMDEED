@@ -8,6 +8,7 @@ __genmod.f90
 *.mp4
 *.swp
 *.out
+build/testing_mode.stamp
 *.code-workspace
 input
 !Examples/**/input

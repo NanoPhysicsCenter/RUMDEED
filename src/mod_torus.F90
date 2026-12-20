@@ -232,7 +232,7 @@ subroutine Create_KD_Tree()
       print *, 'RUMDEED: ERROR The maximum z-coordinate in the mesh data is not equal to the height of the simulation box'
       print *, 'max_z = ', max_z, ' m'
       print *, 'box_dim(3) = ', box_dim(3), ' m'
-      stop
+      error stop 1
     end if
 
     ! Close the file
@@ -244,7 +244,7 @@ subroutine Create_KD_Tree()
     ! Check if the kd-tree was created successfully
     if (.not. associated(kd_tree)) then
       print *, 'RUMDEED: ERROR The kd-tree was not created successfully'
-      stop
+      error stop 1
     end if
 
     ! Repeat for 1V data
@@ -298,7 +298,7 @@ subroutine Create_KD_Tree()
       print *, 'RUMDEED: ERROR The maximum z-coordinate in the 1V mesh data is not equal to the height of the simulation box'
       print *, 'max_z = ', max_z, ' m'
       print *, 'box_dim(3) = ', box_dim(3), ' m'
-      stop
+      error stop 1
     end if
 
     ! Close the file
@@ -310,7 +310,7 @@ subroutine Create_KD_Tree()
     ! Check if the kd-tree was created successfully
     if (.not. associated(kd_tree_1V)) then
       print *, 'RUMDEED: ERROR The kd-tree was not created successfully'
-      stop
+      error stop 1
     end if
 
     ! Image charge data
@@ -392,7 +392,7 @@ subroutine Create_KD_Tree()
     ! Check if the kd-tree was created successfully
     if (.not. associated(kd_tree_image)) then
       print *, 'RUMDEED: ERROR The kd-tree was not created successfully'
-      stop
+      error stop 1
     end if
 end subroutine Create_KD_Tree
 
@@ -1080,7 +1080,7 @@ subroutine Get_Random_Surface_Pos(pos, pos_torus)
         print *, 'Warning: pos(3) < R_z/2.0d0 (Get_Random_Surface_Pos)'
         print *, 'pos = ', pos
         print *, 'pos_torus = ', pos_torus
-        stop
+        error stop 1
     end if
 end subroutine Get_Random_Surface_Pos
 
@@ -1207,7 +1207,7 @@ subroutine Metropolis_Hastings_Torus(ndim_in, F_out, F_norm_out, pos_xyz_out, n_
 
         if (k > 100000) then
             print *, 'RUMDEED: ERROR: Unable to find a position for the particle (Metropolis_Hastings_Torus)'
-            stop
+            error stop 1
         else
             k = k + 1
         end if
@@ -1480,7 +1480,7 @@ subroutine Jump_MH(pos_cur, pos_torus, pos_new, pos_new_torus, std_xy)
       print *, 'pos_new_torus = ', pos_new_torus
       print *, 'Jump in phi = ', abs(pos_new_torus(2) - pos_torus(2))
       print *, 'std_xy(1) = ', std_xy(1)
-      stop
+      error stop 1
     end if
     if (abs(pos_new_torus(3) - pos_torus(3)) > 0.25d0*2.0d0*pi) then
       print *, 'RUMDEED: ERROR: Jump in theta too large (Jump_MH)'
@@ -1489,7 +1489,7 @@ subroutine Jump_MH(pos_cur, pos_torus, pos_new, pos_new_torus, std_xy)
       print *, 'pos_new_torus = ', pos_new_torus
       print *, 'Jump in theta = ', abs(pos_new_torus(3) - pos_torus(3))
       print *, 'std_xy(2) = ', std_xy(2)
-      stop
+      error stop 1
     end if
 
     pos_new_torus(1) = rho ! rho is fixed
@@ -1529,7 +1529,7 @@ subroutine Jump_MH(pos_cur, pos_torus, pos_new, pos_new_torus, std_xy)
       print *, 'pos_torus = ', pos_torus
       print *, 'pos_new = ', pos_new
       print *, 'pos_new_torus = ', pos_new_torus
-      stop
+      error stop 1
     end if
 end subroutine Jump_MH
 

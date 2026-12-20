@@ -167,7 +167,7 @@ contains
 
     case default
       print *, 'RUMDEED: ERROR unknown emitter type!!'
-      stop
+      error stop 1
       print *, emitters_type(1)
     end select
 
@@ -493,7 +493,7 @@ end subroutine Do_Photo_Emission_Tip
       print *, 'n_r < 0'
       print *, 'n_s = ', n_s
       print *, 'n_r = ', n_r
-      stop
+      error stop 1
     end if
 
     allocate(rnd(1:n_r))

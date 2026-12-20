@@ -39,9 +39,9 @@ function values in eV; a 1x1 grid gives a uniform work function. The tip
 `COLLISION_MODE` 1-4 requires the N2 cross section data files
 `N2-tot-cross.txt` and `N2-ion-cross.txt` in the run directory (see the
 `Ion` example; the data files are also in `ion-data/`). Modes 3 and 4 place
-neutral atoms in a cylinder of radius `EMITTERS_DIM(1,1)` at startup — at
-NTP density this exceeds `MAX_PARTICLES` for micron-sized systems, so lower
-`P_abs` accordingly.
+neutral atoms in a cylinder of radius `EMITTERS_DIM(1,1)`, centred on
+emitter 1, at startup — at NTP density this exceeds `MAX_PARTICLES` for
+micron-sized systems, so lower `P_abs` accordingly.
 
 ## Running on GPUs
 

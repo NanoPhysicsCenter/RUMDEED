@@ -129,7 +129,7 @@ contains
           case default
             print '(a)', 'RUMDEED: ERROR UNKNOWN LASER MODE'
             print *, LASER_MODE
-            stop
+            error stop 1
         end select
 
 
@@ -166,13 +166,13 @@ contains
           case default
             print '(a)', 'RUMDEED: ERROR UNKNOWN LASER MODE'
             print *, LASER_MODE
-            stop
+            error stop 1
         end select
 
       case default
         print '(a)', 'RUMDEED: ERROR UNKNOWN LASER TYPE'
         print *, LASER_MODE
-        stop
+        error stop 1
     end select
 
     select case (PHOTON_MODE)
@@ -183,7 +183,7 @@ contains
       case default
         print '(a)', 'RUMDEED: ERROR UNKNOWN LASER MODE'
         print *, PHOTON_MODE
-        stop
+        error stop 1
     end select
     close(unit=ud_laser)
   end subroutine Read_laser_parameters
@@ -220,7 +220,7 @@ contains
       if (emitters_type(i) == EMIT_RECTANGLE_SPOTS) then
         if (nrEmit > 1) then
           print *, 'ERROR: nrEmit must be 1 when using EMIT_RECTANGLE_SPOTS'
-          stop
+          error stop 1
         end if
 
         print '(a)', 'RUMDEED: Doing spot emission'
@@ -433,7 +433,7 @@ contains
 
         case default
           print *, 'RUMDEED: ERROR unknown emitter type!!'
-          stop
+          error stop 1
           print *, emitters_type(i)
 
         end select

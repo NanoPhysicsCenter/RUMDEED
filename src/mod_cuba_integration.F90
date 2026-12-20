@@ -139,7 +139,7 @@ contains
     case default
       print '(a)', 'RUMDEED: ERROR UNKNOWN INTEGRATION METHOD'
       print *, cuba_method
-      stop
+      error stop 1
     end select
 
     nregions = nregions_c

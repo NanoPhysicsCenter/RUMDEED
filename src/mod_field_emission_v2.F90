@@ -710,7 +710,7 @@ end function Escape_Prob_log
           A(k) = 2.0d0*pi*emitters_ring(3, userdata)*radius
         case default
           print *, 'RUMDEED: ERROR UNKNOWN EMITTER TYPE'
-          stop
+          error stop 1
       end select
     end do
 

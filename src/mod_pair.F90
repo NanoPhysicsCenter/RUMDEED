@@ -124,7 +124,7 @@ contains
         write(unit=ud_density_emit_atom) par_pos(:)/length_scale, emit, nrID
       else
         print *, 'ERROR UNKNOWN PARTICLE TYPE'
-        stop
+        error stop 1
       end if
 
       ! Write out the position of every emitted particle along with which

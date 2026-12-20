@@ -2112,6 +2112,7 @@ end subroutine Read_Cross_Section
 subroutine Place_Atoms_Cylinder()
   double precision                  :: volume, rnd, cylindR, cylindR2, R2
   double precision, dimension(1:3)  :: atom_pos, atom_vel
+  double precision, dimension(1:2)  :: cylind_center
   integer                           :: nrStartAtoms, nrStartIons, i
 
   ! Only the discrete modes need atoms in the particle arrays. The continuous
@@ -2120,15 +2121,28 @@ subroutine Place_Atoms_Cylinder()
   ! so without this test it counted a gas it never places.
   !
   ! Note: the gas volume is taken from emitter 1 only -- its x dimension is the
-  ! cylinder radius and its x,y position is the axis -- so a run with several
-  ! emitters, or with an emitter that is not the gas volume, places the gas
-  ! where emitter 1 is.
+  ! cylinder radius and the cylinder axis is at its centre -- so a run with
+  ! several emitters, or with an emitter that is not the gas volume, places the
+  ! gas where emitter 1 is.
   if ((collision_mode /= 3) .and. (collision_mode /= 4)) then
     return
   end if
 
   cylindR = emitters_dim(1, 1) ! Radius of the gas cylinder
   cylindR2 = cylindR**2 ! Radius of cylinder squared
+
+  ! Axis of the cylinder: the centre of emitter 1. For circle and ring emitters
+  ! EMITTERS_POS is the corner of the bounding box and EMITTERS_DIM(1:2) the
+  ! radius, so the centre is pos + dim (as in mod_photo_emission). For
+  ! rectangles EMITTERS_POS is the corner and EMITTERS_DIM the side lengths,
+  ! so the centre is pos + dim/2. Adding the full dim for a rectangle put the
+  ! axis on the far corner of the emitter.
+  select case (emitters_type(1))
+  case (EMIT_CIRCLE, EMIT_RING)
+    cylind_center(1:2) = emitters_pos(1:2, 1) + emitters_dim(1:2, 1)
+  case default ! EMIT_RECTANGLE, EMIT_RECTANGLE_SPOTS
+    cylind_center(1:2) = emitters_pos(1:2, 1) + 0.5d0*emitters_dim(1:2, 1)
+  end select
 
   if (cylindR <= 0.0d0) then
     print '(a)', 'RUMDEED: ERROR the gas cylinder radius is zero or negative'
@@ -2163,7 +2177,7 @@ subroutine Place_Atoms_Cylinder()
 
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(i, rnd, atom_pos, atom_vel, R2) &
-  !$OMP& SHARED(cylindR, cylindR2, nrStartAtoms, nrStartIons, box_dim, emitters_pos, emitters_dim, ion_life_time, collision_mode)
+  !$OMP& SHARED(cylindR, cylindR2, cylind_center, nrStartAtoms, nrStartIons, box_dim, ion_life_time, collision_mode)
 
   ! Place atoms
   do i=1,nrStartAtoms
@@ -2174,7 +2188,7 @@ subroutine Place_Atoms_Cylinder()
       atom_pos(1:2) = 2.0d0*(atom_pos(1:2) - 0.5d0)*cylindR ! Range is -cylindR to +cylindR
       R2 = atom_pos(1)**2 + atom_pos(2)**2 ! Radius squared of our random point
     end do
-    atom_pos(1:2) = emitters_pos(1:2,1) + atom_pos(1:2) + emitters_dim(1:2,1)
+    atom_pos(1:2) = cylind_center(1:2) + atom_pos(1:2)
     call random_number(rnd)
     atom_pos(3) = box_dim(3)*rnd
 

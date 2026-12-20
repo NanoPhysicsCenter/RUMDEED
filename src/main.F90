@@ -79,7 +79,7 @@ program RUMDEED
                 compiler_version(), ' using the options ', &
                 compiler_options()
 
-#if _TESTING_MODE_ == 1
+#if defined(_TESTING_MODE_) && _TESTING_MODE_ == 1
   print '(a)', 'RUMDEED: **** TESTING MODE ACTIVE ****'
 #endif
 
@@ -120,8 +120,11 @@ program RUMDEED
     print '(a)', 'RUMDEED: Doing Field emission from 2D material'
     call Init_Field_Emission_2D()
   case(EMISSION_THERMIONIC)
-    print '(a)', 'RUMDEED: Doing Thermionic emission'
-    !call Init_Thermionic_Emission()
+    ! mod_thermionic_emission.f90 is not built. Reject the mode here instead of
+    ! failing later in Check_Pointers with a message about unset pointers.
+    print '(a)', 'RUMDEED: ERROR EMISSION_MODE = 4 (thermionic emission) is not implemented'
+    print '(a)', 'RUMDEED: Use EMISSION_MODE = 9 (general thermal-field emission) instead'
+    error stop 1
   case(EMISSION_FIELD_THERMO)
     print '(a)', 'RUMDEED: Doing General Field+Thermionic emission'
     call Init_Field_Thermo_Emission()
@@ -140,7 +143,7 @@ program RUMDEED
   case default
     print '(a)', 'RUMDEED: ERROR UNKNOWN EMISSION MODEL'
     print *, EMISSION_MODE
-    stop
+    error stop 1
   end select
 
   call Check_Pointers()
@@ -325,7 +328,7 @@ contains
     open(newunit=ud_input, iostat=IFAIL, file='input', status='OLD', action='read')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file input'
-      stop
+      error stop 1
     end if
 
     allocate(emitters_pos(1:3, 1:MAX_EMITTERS))
@@ -388,7 +391,44 @@ contains
     if (planes_N > planes_N_max) then
       print '(a, i0, a, i0)', 'RUMDEED: ERROR planes_N = ', planes_N, &
             ' exceeds planes_N_max = ', planes_N_max
-      stop
+      error stop 1
+    end if
+
+    ! Validate the inputs that are divided by, or that set the size of loops and
+    ! arrays, before they are used. Without this a zero gap or time step gives
+    ! Inf/NaN that propagates silently through the whole run.
+    if (planes_N < 0) then
+      print '(a, i0)', 'RUMDEED: ERROR planes_N must not be negative, planes_N = ', planes_N
+      error stop 1
+    end if
+
+    if (box_dim(3) <= 0.0d0) then
+      print '(a, es12.4)', 'RUMDEED: ERROR the gap BOX_DIM(3) must be positive, BOX_DIM(3) = ', box_dim(3)
+      error stop 1
+    end if
+
+    if (time_step <= 0.0d0) then
+      print '(a, es12.4)', 'RUMDEED: ERROR TIME_STEP must be positive, TIME_STEP = ', time_step
+      error stop 1
+    end if
+
+    if (T_temp <= 0.0d0) then
+      print '(a, es12.4)', 'RUMDEED: ERROR T_temp must be positive, T_temp = ', T_temp
+      error stop 1
+    end if
+
+    if (atom_time_interval < 0) then
+      print '(a, i0)', 'RUMDEED: ERROR atom_time_interval must not be negative, atom_time_interval = ', &
+            & atom_time_interval
+      error stop 1
+    end if
+
+    if (any(emitters_dim(1:3, 1:nrEmit) < 0.0d0)) then
+      print '(a)', 'RUMDEED: ERROR EMITTERS_DIM must not be negative'
+      do emit = 1, nrEmit
+        print '(a, i0, a, 3es12.4)', 'RUMDEED: EMITTERS_DIM(1:3, ', emit, ') = ', emitters_dim(1:3, emit)
+      end do
+      error stop 1
     end if
 
     ! box_dim: Dimensions of the system
@@ -410,7 +450,17 @@ contains
     do emit=1,nrEmit
       emitters_ring(1,emit) = emitters_dim(1,emit)
       if (emitters_dim(3,emit) == 0.0d0) then
-        emitters_ring(3,emit) = sqrt((q_0*d)/(pi*epsilon_0*V_s)) ! Thickness of emitter
+        ! The thickness follows from the gap and voltage, which needs V_s > 0.
+        ! Only ring emitters use it, so other emitter types accept any V_s.
+        if (V_s > 0.0d0) then
+          emitters_ring(3,emit) = sqrt((q_0*d)/(pi*epsilon_0*V_s)) ! Thickness of emitter
+        else if (emitters_type(emit) == EMIT_RING) then
+          print '(a, i0, a)', 'RUMDEED: ERROR ring emitter ', emit, ' has EMITTERS_DIM(3) = 0, which sets its'
+          print '(a, es12.4)', 'RUMDEED: thickness from the voltage, but that needs V_S > 0. V_S = ', V_s
+          error stop 1
+        else
+          emitters_ring(3,emit) = 0.0d0
+        end if
       else
         emitters_ring(3,emit) = emitters_dim(3,emit) ! Thickness of emitter
       end if
@@ -431,7 +481,7 @@ contains
     ! steps: Number of time steps that the program will simulate
     if (steps <= 0) then
       print '(a)', 'ERROR: steps <= 0'
-      stop
+      error stop 1
     end if
 
     if (atom_time_interval /= 0) then
@@ -447,7 +497,7 @@ contains
     open(newunit=ud_debug, iostat=IFAIL, file='debug.dt', status='replace', action='write')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file debug.dt'
-      stop
+      error stop 1
     end if
 
     !write(ud_debug, NML=input_test)
@@ -604,7 +654,7 @@ contains
     open(newunit=ud_pos, iostat=IFAIL, file='out/position.bin', status='REPLACE', action='write', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file position.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     ! open(newunit=ud_vel, iostat=IFAIL, file='velocity.dt', status='REPLACE', action='write')
@@ -616,113 +666,113 @@ contains
     open(newunit=ud_emit, iostat=IFAIL, file='out/emitted.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file emitted.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_absorb, iostat=IFAIL, file='out/absorbed.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file absorbed.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_absorb_top, iostat=IFAIL, file='out/absorbed_top.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file absorbed_top.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_absorb_bot, iostat=IFAIL, file='out/absorbed_bot.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file absorbed_bot.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_absorb_recom, iostat=IFAIL, file='out/absorbed_recom.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file absorbed_recom.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_absorb_life, iostat=IFAIL, file='out/absorbed_life.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file absorbed_life.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_ramo, iostat=IFAIL, file='out/ramo_current.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file ramo_current.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_ramo_sec, iostat=IFAIL, file='out/ramo_current.bin', status='REPLACE', action='WRITE', &
        & access='STREAM', asynchronous='YES')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file ramo_current.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_ionization_data,iostat=IFAIL,file='out/ionization_data.bin',status='REPLACE',action='WRITE', &
       & access='STREAM')
     if (IFAIL /= 0) then
       print*, 'RUMDEED: Failed to open file ionization_data.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_recombination_data,iostat=IFAIL,file='out/recombination_data.bin',status='REPLACE',action='WRITE', &
       & access='STREAM')
     if (IFAIL /= 0) then
       print*, 'RUMDEED: Failed to open file recombination_data.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_volt, iostat=IFAIL, file='out/volt.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file volt.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_field, iostat=IFAIL, file='out/field.dt', status='replace', action='write')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file field.dt'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_laplace_average_field, iostat=IFAIL, file='out/laplace_average_field.dt', status='replace', action='write')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file laplace_average_field.dt'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_grid, iostat=IFAIL, file='out/laplace_grid.dt', status='replace', action='write')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file laplace_grid.dt'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_coll, iostat=IFAIL, file='out/collisions.dt', status='replace', action='write')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file collisions.dt'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_integrand, iostat=IFAIL, file='out/integration.dt', status='replace', action='write')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file integration.dt'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_gauss, iostat=IFAIL, file='out/gauss.dt', status='replace', action='write')
     if (IFAIL /= 0) then
       print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file gauss.dt'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_mh, iostat=IFAIL, file='out/mh.bin', &
     status='REPLACE', action='WRITE', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file mh.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     !------------------------------------------------------------------------------------
@@ -731,35 +781,35 @@ contains
     status='REPLACE', action='WRITE', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file density_emit.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_density_ion, iostat=IFAIL, file='out/density_ion.bin', &
     status='REPLACE', action='WRITE', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file density_ion.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_density_emit_ion, iostat=IFAIL, file='out/density_emit_ion.bin', &
     status='REPLACE', action='WRITE', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file density_emit_ion.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_density_emit_elec, iostat=IFAIL, file='out/density_emit_elec.bin', &
     status='REPLACE', action='WRITE', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file density_emit_elec.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_density_emit_atom, iostat=IFAIL, file='out/density_emit_atom.bin', &
     status='REPLACE', action='WRITE', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file density_emit_atom.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     !-------------------------------------------------------------------------------------
@@ -768,21 +818,21 @@ contains
          status='REPLACE', action='WRITE', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file density_absorb_top.bin. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_density_absorb_bot, iostat=IFAIL, file='out/density_absorb_bot.bin', &
          status='REPLACE', action='WRITE', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file density_absorb_bin.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     open(newunit=ud_density_absorb_recom, iostat=IFAIL, file='out/density_absorb_recom.bin', &
          status='REPLACE', action='WRITE', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'RUMDEED: Failed to open file density_absorb_recom_bin.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     !-------------------------------------------------------------------------------------
@@ -793,7 +843,7 @@ contains
         open(newunit=planes_ud(i), iostat=IFAIL, file=filename, status='REPLACE', action='WRITE', access='STREAM')
         if (IFAIL /= 0) then
           print *, 'RUMDEED: Failed to open file for planes. ABORTING'
-          stop
+          error stop 1
         end if
       else
         planes_ud(i) = -1
@@ -884,27 +934,27 @@ contains
 
     if (.not. associated(ptr_Do_Emission)) then
       print *, 'RUMDEED: ERROR ptr_Do_Emission not associated'
-      stop
+      error stop 1
     end if
 
     if (.not. associated(ptr_field_E)) then
       print *, 'RUMDEED: ERROR ptr_field_E not associated'
-      stop
+      error stop 1
     end if
 
     if (.not. associated(ptr_Check_Boundary)) then
       print *, 'RUMDEED: ERROR ptr_Check_Boundary not associated'
-      stop
+      error stop 1
     end if
 
     if (.not. associated(ptr_E_zunit)) then
       print *, 'RUMDEED: ERROR ptr_E_zunit not associated'
-      stop
+      error stop 1
     end if
 
     if (.not. associated(ptr_Image_Charge_effect)) then
       print *, 'RUMDEED: ERROR ptr_Image_Charge_effect not associated'
-      stop
+      error stop 1
     end if
   end subroutine Check_Pointers
 
@@ -922,7 +972,7 @@ contains
     open(newunit=ud_init, iostat=IFAIL, file='out/init.dt', status='REPLACE', action='write')
     if (IFAIL /= 0) then
       print *, 'Failed to open file init.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
 
@@ -990,7 +1040,7 @@ contains
     open(newunit=ud_init, iostat=IFAIL, file='out/init.bin', status='REPLACE', action='write', access='STREAM')
     if (IFAIL /= 0) then
       print *, 'Failed to open file init.dt. ABORTING'
-      stop
+      error stop 1
     end if
 
     write(unit=ud_init) epsilon_r, m_eeff, m_ieff, length_scale, time_scale, vel_scale, cur_scale, &
@@ -1037,8 +1087,12 @@ contains
     close(unit=ud_density_absorb_bot, status='keep')
     close(unit=ud_density_absorb_recom, status='keep')
 
+    ! Planes with planes_z <= 0 are disabled and were never opened (see Init).
+    ! Test planes_z, not planes_ud: newunit= unit numbers are negative too.
     do i = 1, planes_N
-      close(unit=planes_ud(i), status='keep')
+      if (planes_z(i) > 0.0d0) then
+        close(unit=planes_ud(i), status='keep')
+      end if
     end do
 
     ! Deallocate arrays

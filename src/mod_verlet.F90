@@ -134,7 +134,7 @@ contains
     !if (nrElecIon > 0) then
       call Update_Particle_Position(step)
 
-#if _TESTING_MODE_ == 1
+#if defined(_TESTING_MODE_) && _TESTING_MODE_ == 1
       !if ((EMISSION_MODE == EMISSION_TEST) .or. (EMISSION_MODE == EMISSION_MANUAL)) then
         call Write_Position_Test(step)
       !end if
@@ -142,7 +142,7 @@ contains
 
       call Update_Particle_Acceleration(step)
 
-#if _TESTING_MODE_ == 1
+#if defined(_TESTING_MODE_) && _TESTING_MODE_ == 1
       !if ((EMISSION_MODE == EMISSION_TEST) .or. (EMISSION_MODE == EMISSION_MANUAL)) then
         call Write_Acceleration_Test(step)
       !end if

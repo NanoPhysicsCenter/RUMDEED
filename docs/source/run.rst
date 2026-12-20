@@ -37,7 +37,7 @@ EMISSION_MODE
 
     3: :ref:`Field emission from a hyperboloid tip <field-tip>`.
 
-    4: Thermionic emission (currently disabled in the code).
+    4: Thermionic emission (not implemented: the run stops with an error, use 9 instead).
 
     5, 6, 7, 8: Field emission from a 2D material (variants of the 2DEG and Dirac electron-supply models, see **mod_field_emission_2D.f90**).
 

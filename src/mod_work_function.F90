@@ -193,7 +193,7 @@ contains
     case default
       print '(a)', 'RUMDEED: ERROR UNKNOWN WORK FUNCTION TYPE'
       print *, WORK_TYPE
-      stop
+      error stop 1
     end select
 
     close(unit=ud_work)
@@ -629,7 +629,7 @@ contains
     ! non-positive num_vor_sites would leave k = -1 and index out of bounds below.
     if (k < 1) then
       print '(a)', 'RUMDEED: ERROR no Voronoi site found (num_vor_sites < 1?). ABORTING'
-      stop
+      error stop 1
     end if
 
     ! Set the work function to the value of the closest site to pos

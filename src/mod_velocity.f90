@@ -32,7 +32,7 @@ contains
         case default
             print '(a)', 'RUMDEED: ERROR UNKNOWN VELOCITY MODEL'
             print *, VELOCITY_MODE
-            stop
+            error stop 1
         end select
     end subroutine Init_Emission_Velocity
 
@@ -77,7 +77,7 @@ contains
         ! sqrt((2.0d0 * ((p_eV - w_theta_xy(par_pos, emit))*q_0))/m_0)
         Get_Photon_Velocity = 0.0d0
         print '(a)', 'RUMDEED: ERROR Get_Photon_Velocity not implemented'
-        stop
+        error stop 1
     end function Get_Photon_Velocity
 
 end module mod_velocity

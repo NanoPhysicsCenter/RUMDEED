@@ -193,7 +193,8 @@ Discrete ionization
 *Model by Arnar Jónsson* (``Do_Discrete_Ionization_ots`` / ``_tts``).
 
 In the discrete model the gas is represented by explicit neutral-atom particles, placed uniformly in a
-cylinder over the emitter at the start of the run by ``Place_Atoms_Cylinder`` (a fraction
+cylinder centred on emitter 1, with radius ``EMITTERS_DIM(1,1)`` and the height of the gap, at the
+start of the run by ``Place_Atoms_Cylinder`` (a fraction
 :ref:`ION_ATOM_RATIO <run>` of them start already ionized). Ionization is then a geometric event: an
 electron ionizes an atom if its trajectory over the time step passes within the ionization radius
 :math:`r_\text{ion}` of the atom, provided the electron has enough energy, :math:`E \ge E_\text{bind}`.

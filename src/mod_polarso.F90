@@ -1538,14 +1538,14 @@ contains
         if (polarso_file_exists .eqv. .true.) then
             print '(a)', 'RUMDEED: ERROR a polarso input file is present, but this binary was'
             print '(a)', 'RUMDEED: built without the POLARSO solver. Rebuild with make POLARSO=yes.'
-            stop
+            error stop 1
         end if
     end subroutine Read_Polarso_Variables
 
     subroutine Polarso_Not_Available()
         print '(a)', 'RUMDEED: ERROR POLARSO was called but this binary was built without it.'
         print '(a)', 'RUMDEED: Rebuild with make POLARSO=yes.'
-        stop
+        error stop 1
     end subroutine Polarso_Not_Available
 
     subroutine PL_Init_Solver()

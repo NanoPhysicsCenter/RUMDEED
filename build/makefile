@@ -26,6 +26,14 @@ endif
 
 TESTING_MODE ?= 2 # Set to 1 to enable testing mode
 
+# _TESTING_MODE_ is tested in main.F90 and mod_verlet.F90, so it is passed to
+# every .F90 compile, not only to main.F90. The stamp file holds the value used
+# by the last build: when TESTING_MODE changes, the files that test it are
+# recompiled instead of keeping the old setting.
+DEFINES = -D_TESTING_MODE_=$(strip $(TESTING_MODE))
+TESTING_MODE_STAMP = testing_mode.stamp
+$(shell echo '$(strip $(TESTING_MODE))' | cmp -s - $(TESTING_MODE_STAMP) || echo '$(strip $(TESTING_MODE))' > $(TESTING_MODE_STAMP))
+
 # Compile flags
 # UNKNOWN COMPILERS
 ifndef FFLAGS
@@ -152,10 +160,14 @@ endif
 # Name of the output file
 PROJECT_NAME=RUMDEED
 
+# A compile writes both X.o and X.mod, but make only knows about X.o. Each
+# X.mod rule therefore recompiles X.o when X.mod is missing (e.g. deleted on
+# its own); otherwise it does nothing, as the .mod is current with the .o.
+
 # makefile
 all: $(PROJECT_NAME).out
 
-$(PROJECT_NAME).out: ../src/main.F90 ../cuba/lib/libcuba.a \
+$(PROJECT_NAME).out: ../src/main.F90 ../cuba/lib/libcuba.a $(TESTING_MODE_STAMP) \
 			mod_global.mod mod_global.o \
 			mod_cuba_integration.mod mod_cuba_integration.o \
 			mod_verlet.mod mod_verlet.o \
@@ -180,7 +192,7 @@ $(PROJECT_NAME).out: ../src/main.F90 ../cuba/lib/libcuba.a \
 			kdtree2.o kdtree2_module.mod \
 			mod_polarso.mod mod_polarso.o \
 			$(MKL_DEPS)
-		$(FC) $(FFLAGS) -D_GIT_VERSION_=\"${GIT_VERSION}\" -D_TESTING_MODE_=${TESTING_MODE} \
+		$(FC) $(FFLAGS) $(DEFINES) -D_GIT_VERSION_=\"${GIT_VERSION}\" \
 		    ../src/main.F90 mod_global.o mod_cuba_integration.o mod_verlet.o mod_pair.o \
 			mod_tests.o mod_photo_emission.o mod_field_emission.o mod_field_emission_v2.o \
 			mod_field_thermo_emission.o mod_kevin_rjgtf_v2.o \
@@ -203,144 +215,144 @@ $(PROJECT_NAME).out: ../src/main.F90 ../cuba/lib/libcuba.a \
 		cd ../cuba/; chmod +x ./install-cuba.sh; ./install-cuba.sh ${CC} ${FC}
 
 mod_global.o: ../src/mod_global.F90
-		$(FC) -c $(FFLAGS) ../src/mod_global.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_global.F90
 
 mod_global.mod: mod_global.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_cuba_integration.o: ../src/mod_cuba_integration.F90 mod_global.mod
-		$(FC) -c $(FFLAGS) ../src/mod_cuba_integration.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_cuba_integration.F90
 
 mod_cuba_integration.mod: mod_cuba_integration.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
-mod_ic.o: ../src/mod_ic.f90 mod_global.o mod_hyperboloid_tip.o mod_verlet.o
+mod_ic.o: ../src/mod_ic.f90 mod_global.mod mod_hyperboloid_tip.mod mod_verlet.mod
 		$(FC) -c $(FFLAGS) ../src/mod_ic.f90
 
 mod_ic.mod: mod_ic.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
-mod_verlet.o: ../src/mod_verlet.F90 mod_global.mod mod_pair.mod mod_collisions.mod mod_hyperboloid_tip.mod \
+mod_verlet.o: ../src/mod_verlet.F90 $(TESTING_MODE_STAMP) mod_global.mod mod_pair.mod mod_collisions.mod mod_hyperboloid_tip.mod \
 		../src/acc_ic_planar_series.inc ../src/acc_tip_image_point.inc ../src/acc_tip_ic_force.inc ../src/acc_tip_field_E.inc
-		$(FC) -c $(FFLAGS) -I../src ../src/mod_verlet.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) -I../src ../src/mod_verlet.F90
 
 mod_verlet.mod: mod_verlet.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_pair.o: ../src/mod_pair.F90 mod_global.mod 
-		$(FC) -c $(FFLAGS) ../src/mod_pair.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_pair.F90
 
 mod_pair.mod: mod_pair.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_tests.o: ../src/mod_tests.F90 mod_global.mod mod_verlet.mod mod_pair.mod mod_field_emission_v2.mod mod_emission_tip.mod \
              mod_work_function.mod mod_collisions.mod mod_cuba_integration.mod mod_polynomialroots.mod
-		$(FC) -c $(FFLAGS) ../src/mod_tests.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_tests.F90
 
 mod_tests.mod: mod_tests.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_photo_emission.o: ../src/mod_photo_emission.f90 mod_global.mod mod_verlet.mod mod_pair.mod mod_velocity.mod mod_polarso.mod mod_work_function.mod
 		$(FC) -c $(FFLAGS) $(MKL_LIBS) ../src/mod_photo_emission.f90
 
 mod_photo_emission.mod: mod_photo_emission.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_field_emission.o: ../src/mod_field_emission.f90 mod_global.mod mod_verlet.mod mod_pair.mod mod_velocity.mod
 		$(FC) -c $(FFLAGS) ../src/mod_field_emission.f90
 
 mod_field_emission.mod: mod_field_emission.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_field_emission_v2.o: ../src/mod_field_emission_v2.F90 mod_global.mod mod_cuba_integration.mod mod_verlet.mod mod_pair.mod mod_work_function.mod mod_velocity.mod mod_polarso.mod
-		$(FC) -c $(FFLAGS) $(MKL_LIBS) ../src/mod_field_emission_v2.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) $(MKL_LIBS) ../src/mod_field_emission_v2.F90
 
 mod_field_emission_v2.mod: mod_field_emission_v2.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_field_thermo_emission.o: ../src/mod_field_thermo_emission.F90 mod_global.mod mod_cuba_integration.mod mod_verlet.mod mod_pair.mod mod_work_function.mod mod_kevin_rjgtf_v2.mod mod_velocity.mod
-		$(FC) -c $(FFLAGS) ../src/mod_field_thermo_emission.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_field_thermo_emission.F90
 
 mod_field_thermo_emission.mod: mod_field_thermo_emission.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_kevin_rjgtf_v2.o: ../src/mod_kevin_rjgtf_v2.f90
 		$(FC) -c $(FFLAGS) ../src/mod_kevin_rjgtf_v2.f90
 
 mod_kevin_rjgtf_v2.mod: mod_kevin_rjgtf_v2.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_field_emission_2D.o: ../src/mod_field_emission_2D.f90 mod_global.mod mod_verlet.mod mod_pair.mod mod_velocity.mod mod_field_emission_v2.mod
 		$(FC) -c $(FFLAGS) ../src/mod_field_emission_2D.f90
 
 mod_field_emission_2D.mod: mod_field_emission_2D.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_emission_tip.o: ../src/mod_emission_tip.f90 mod_global.mod mod_cuba_integration.mod mod_verlet.mod mod_pair.mod mod_hyperboloid_tip.mod mod_ic.mod mod_velocity.mod mod_kevin_rjgtf_v2.mod
 		$(FC) -c $(FFLAGS) ../src/mod_emission_tip.f90
 
 mod_emission_tip.mod: mod_emission_tip.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_hyperboloid_tip.o: ../src/mod_hyperboloid_tip.f90 mod_global.mod
 		$(FC) -c $(FFLAGS) ../src/mod_hyperboloid_tip.f90
 
 mod_hyperboloid_tip.mod: mod_hyperboloid_tip.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_cylindrical_tip.o: ../src/mod_cylindrical_tip.F90 mod_global.mod mod_cuba_integration.mod mod_verlet.mod mod_pair.mod mod_velocity.mod kdtree2_module.mod
-		$(FC) -c $(FFLAGS) ../src/mod_cylindrical_tip.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_cylindrical_tip.F90
 
 mod_cylindrical_tip.mod: mod_cylindrical_tip.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
-mod_torus.o: ../src/mod_torus.F90 mod_global.mod mod_cuba_integration.mod mod_verlet.mod mod_pair.mod mod_velocity.mod
-		$(FC) -c $(FFLAGS) ../src/mod_torus.F90
+mod_torus.o: ../src/mod_torus.F90 mod_global.mod mod_cuba_integration.mod mod_verlet.mod mod_pair.mod mod_velocity.mod kdtree2_module.mod
+		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_torus.F90
 
 mod_torus.mod: mod_torus.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_manual_emission.o: ../src/mod_manual_emission.f90 mod_global.mod mod_verlet.mod mod_pair.mod mod_field_emission_v2.mod
 		$(FC) -c $(FFLAGS) ../src/mod_manual_emission.f90
 
 mod_manual_emission.mod: mod_manual_emission.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_work_function.o: ../src/mod_work_function.F90 mod_global.mod
-		$(FC) -c $(FFLAGS) ../src/mod_work_function.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_work_function.F90
 
 mod_work_function.mod: mod_work_function.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_polynomialroots.o: ../src/mod_polynomialroots.F90
-		$(FC) -c $(FFLAGS) ../src/mod_polynomialroots.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_polynomialroots.F90
 
 mod_polynomialroots.mod: mod_polynomialroots.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_polarso.o: ../src/mod_polarso.F90 mod_global.mod mod_verlet.mod mod_pair.mod mod_work_function.mod $(MKL_DEPS)
-		$(FC) -c $(FFLAGS) $(MKL_LIBS) ../src/mod_polarso.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) $(MKL_LIBS) ../src/mod_polarso.F90
 
 mod_polarso.mod: mod_polarso.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_velocity.o: ../src/mod_velocity.f90 mod_global.mod
 		$(FC) -c $(FFLAGS) ../src/mod_velocity.f90
 
 mod_velocity.mod: mod_velocity.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_collisions.o: ../src/mod_collisions.F90 mod_global.mod mod_pair.mod mod_velocity.mod mod_polynomialroots.mod
-		$(FC) -c $(FFLAGS) ../src/mod_collisions.F90
+		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_collisions.F90
 
 mod_collisions.mod: mod_collisions.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 kdtree2.o: ../src/kdtree2/kdtree2.f90
 		$(FC) -c $(FFLAGS) ../src/kdtree2/kdtree2.f90
 
 kdtree2_module.mod: kdtree2.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 # mkl
 mkl_pardiso.o: $(MKLROOT)/include/mkl_pardiso.f90
@@ -348,27 +360,28 @@ mkl_pardiso.o: $(MKLROOT)/include/mkl_pardiso.f90
 		cp mkl_pardiso.mod ../src/ 
 
 mkl_pardiso.mod: mkl_pardiso.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mkl_spblas.o: $(MKLROOT)/include/mkl_spblas.f90
 		$(FC) -c $(FFLAGS) -I$(MKLROOT)/include $< -o mkl_spblas.o
 		cp mkl_spblas.mod ../src/
 
 mkl_spblas.mod: mkl_spblas.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mkl_rci.o: $(MKLROOT)/include/mkl_rci.f90
 		$(FC) -c $(FFLAGS) -I$(MKLROOT)/include $< -o mkl_rci.o
 		cp mkl_rci.mod ../src/
 
 mkl_rci.mod: mkl_rci.o
-	@true
+	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 clean:
 		rm -f *.o
 		rm -f *.mod
 		rm -f *.smod
 		rm -f $(PROJECT_NAME).out
+		rm -f $(TESTING_MODE_STAMP)
 		rm -f $(CUBA_LIB)
 		rm -f ../cuba/Cuba-4.2.2/libcuba.a
 		cd ../cuba/Cuba-4.2.2/ && make clean

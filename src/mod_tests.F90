@@ -11,7 +11,7 @@ module mod_tests
   use mod_field_emission_v2
   use mod_work_function
   use mod_collisions, only: normal_dist, folded_normal_dist, folded_normal_max, &
-                          & Calculate_Kramers_Cross_Section
+                          & Calculate_Kramers_Cross_Section, Place_Atoms_Cylinder
   use mod_cuba_integration
   use mod_polynomialroots, only: QuarticRoots
   implicit none
@@ -241,6 +241,9 @@ contains
 
     print *, ''
     call Test_Collision_Math()
+
+    print *, ''
+    call Test_Place_Atoms_Cylinder()
 
     print *, ''
     call Test_Cuba_Integration()
@@ -2061,6 +2064,96 @@ contains
     print *, 'Collision math test finished'
     print *, ''
   end subroutine Test_Collision_Math
+
+  !-----------------------------------------------------------------------------
+  ! Place_Atoms_Cylinder must put the gas in a cylinder of radius
+  ! EMITTERS_DIM(1,1) centred on emitter 1, filling the gap in z. For circle
+  ! emitters EMITTERS_POS is the corner of the bounding box (centre pos + R),
+  ! for rectangles it is the corner of the rectangle (centre pos + dim/2).
+  subroutine Test_Place_Atoms_Cylinder()
+    double precision, parameter      :: d_test = 100.0d0*length_scale
+    double precision, parameter      :: delta_t_test = 0.25d-15
+    double precision, parameter      :: R_cyl = 50.0d0*length_scale
+    double precision, dimension(1:3) :: dim_save, pos_save
+    double precision                 :: n_d_save, ratio_save, n_gas
+    integer                          :: mode_save, type_save
+
+    print *, 'Starting gas cylinder placement test'
+
+    dim_save = emitters_dim(:, 1)
+    pos_save = emitters_pos(:, 1)
+    type_save = emitters_type(1)
+    mode_save = collision_mode
+    n_d_save = n_d
+    ratio_save = ion_atom_ratio
+
+    collision_mode = 3
+    ion_atom_ratio = 0.0d0
+    ! About 400 atoms in a cylinder of radius 50 nm and height 100 nm. Set as
+    ! n_d in Check_Gas_Cylinder, as Setup_Test_System recomputes n_d.
+    n_gas = 400.0d0/(pi*R_cyl**2*d_test)
+
+    ! Rectangle 100 x 100 nm with its corner at (-50, -50): centre (0, 0)
+    emitters_type(1) = EMIT_RECTANGLE
+    emitters_dim(:, 1) = (/ 2.0d0*R_cyl, 2.0d0*R_cyl, 0.0d0 /)
+    emitters_pos(:, 1) = (/ -R_cyl, -R_cyl, 0.0d0 /)
+    call Check_Gas_Cylinder((/ 0.0d0, 0.0d0 /), 2.0d0*R_cyl, 'rectangle')
+
+    ! Circle of radius 50 nm with its bounding box corner at (100, 20):
+    ! centre (150, 70) nm
+    emitters_type(1) = EMIT_CIRCLE
+    emitters_dim(:, 1) = (/ R_cyl, R_cyl, 0.0d0 /)
+    emitters_pos(:, 1) = (/ 100.0d0, 20.0d0, 0.0d0 /)*length_scale
+    call Check_Gas_Cylinder((/ 150.0d0, 70.0d0 /)*length_scale, R_cyl, 'circle')
+
+    emitters_dim(:, 1) = dim_save
+    emitters_pos(:, 1) = pos_save
+    emitters_type(1) = type_save
+    collision_mode = mode_save
+    n_d = n_d_save
+    ion_atom_ratio = ratio_save
+
+    print *, 'Gas cylinder placement test finished'
+    print *, ''
+
+  contains
+
+    ! Place the gas in an empty system and check that every atom lies in the
+    ! cylinder of radius R around center, and that the mean position is
+    ! close to the centre.
+    subroutine Check_Gas_Cylinder(center, R, label)
+      double precision, dimension(1:2), intent(in) :: center
+      double precision, intent(in)                 :: R
+      character(len=*), intent(in)                 :: label
+      double precision, dimension(1:2)             :: mean_xy
+      double precision                             :: r_max, z_min, z_max
+      integer                                      :: i
+
+      call Setup_Test_System(d_test, delta_t_test, 100, 2.0d0, .false., 0)
+      n_d = n_gas
+      call Place_Atoms_Cylinder()
+
+      call Assert_True((nrAtom > 300) .and. (nrAtom == nrPart), 'Gas cylinder ('//label//'): atoms placed')
+      if (nrPart < 1) return
+
+      mean_xy = 0.0d0
+      r_max = 0.0d0
+      z_min = huge(1.0d0)
+      z_max = -huge(1.0d0)
+      do i = 1, nrPart
+        mean_xy = mean_xy + particles_cur_pos(1:2, i)
+        r_max = max(r_max, norm2(particles_cur_pos(1:2, i) - center))
+        z_min = min(z_min, particles_cur_pos(3, i))
+        z_max = max(z_max, particles_cur_pos(3, i))
+      end do
+      mean_xy = mean_xy/nrPart
+
+      call Assert_True(r_max <= R, 'Gas cylinder ('//label//'): all atoms within the radius')
+      ! The standard error of the mean is about R/(2*sqrt(N)) ~ 0.025 R
+      call Assert_True(norm2(mean_xy - center) < 0.2d0*R, 'Gas cylinder ('//label//'): centred on the emitter')
+      call Assert_True((z_min >= 0.0d0) .and. (z_max <= d_test), 'Gas cylinder ('//label//'): atoms inside the gap')
+    end subroutine Check_Gas_Cylinder
+  end subroutine Test_Place_Atoms_Cylinder
 
   ! Solve the quartic with coefficients a (constant term first) and check that
   ! QuarticRoots reports four real roots, returned in ascending order.
