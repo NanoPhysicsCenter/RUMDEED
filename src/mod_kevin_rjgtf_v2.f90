@@ -93,12 +93,24 @@ subroutine oGTF_ns(Fo, To, Phi, chem, Jgtf, nft, sft, Jrld, Jfn)
 
   double precision :: yo, phix, ty, vy, Tmin, Tmax
   double precision :: betaT, betau, betap, theto
-  double precision :: Ap, Bp, Cp, po, Em, theta
+  double precision :: Ap, Bp, Cp, po, Em, theta, disc
+
+  ! Outside its validity domain the model gives NaN or Inf (sqrt of a negative
+  ! discriminant, phix <= 0, 1/To), which used to propagate silently into the
+  ! emission sampling. Stop with a message instead: the results would be wrong.
+  if ((Phi <= 0.0d0) .or. (To <= 0.0d0) .or. (Fo <= 0.0d0)) then
+    print '(a)', 'mod_kevin_rjgtf_v2: ERROR oGTF needs a positive field, temperature and work function'
+    print '(a, 3es12.4)', 'mod_kevin_rjgtf_v2: F [eV/nm], T [K], phi [eV] = ', Fo, To, Phi
+    error stop 1
+  end if
 
   yo   = sqrt(4.0d0*Qo*Fo)/Phi
   phix = Phi - sqrt(4.0d0*Qo*Fo) ! Barrier reduced by the Schottky lowering
   if (yo >= 1.0d0) then
-    print *, 'mod_kevin_rjgtf_v2: Error: y >= 1.0 (field too high for the oGTF model)'
+    print '(a)', 'mod_kevin_rjgtf_v2: ERROR y >= 1, the field is too high for the oGTF model'
+    print '(a)', 'mod_kevin_rjgtf_v2: (the Schottky lowering removes the whole barrier, F >= phi**2/(4*Qo))'
+    print '(a, 3es12.4)', 'mod_kevin_rjgtf_v2: F [eV/nm], phi [eV], F limit [eV/nm] = ', Fo, Phi, Phi**2/(4.0d0*Qo)
+    error stop 1
   end if
 
   ty = 1.0d0 + (yo**2)*(1.0d0 - log(yo))/9.0d0
@@ -124,7 +136,14 @@ subroutine oGTF_ns(Fo, To, Phi, chem, Jgtf, nft, sft, Jrld, Jfn)
     Ap = 3.0d0*(betap + betau) - 6.0d0*theto/phix
     Bp = -2.0d0*(betap + 2.0d0*betau) + 6.0d0*theto/phix
     Cp = betau - betaT
-    po = (-Bp - sqrt(Bp**2 - 4.0d0*Ap*Cp))/(2.0d0*Ap)
+    ! A slightly negative discriminant from rounding means a double root.
+    ! For Ap = 0 the equation is linear; take its root instead of dividing by 0.
+    disc = max(Bp**2 - 4.0d0*Ap*Cp, 0.0d0)
+    if (Ap /= 0.0d0) then
+      po = (-Bp - sqrt(disc))/(2.0d0*Ap)
+    else
+      po = -Cp/Bp
+    end if
 
     Em = chem + po*phix
     theta = ((1.0d0 - po)**2)*(2.0d0*po + 1.0d0)*theto - &

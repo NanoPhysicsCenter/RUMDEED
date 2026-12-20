@@ -26,7 +26,11 @@ module mod_pair
 contains
   ! ----------------------------------------------------------------------------
   ! Subroutine to add a particle to the system
-  ! note: This subroutine should be called inside a OpenMP critical section
+  ! Thread safety: Add_Particle updates nrPart, nrID, the species counters and
+  ! pointer arrays, and writes the density files, none of it atomically. Inside
+  ! an OpenMP parallel region every call must be made from a critical section
+  ! (all callers use one, or call from serial code). This cannot be checked
+  ! here, so keep that convention when adding a new caller.
   ! Keyword arguments:
   ! par_pos: Particle postion (x, y, z)
   ! par_vel: Particle initial velocity (v_x, v_y, v_z)
@@ -52,7 +56,13 @@ contains
     else
 
       if (present(opt_sec) .eqv. .true.) then
-        if (opt_sec > MAX_SECTIONS) then
+        if (opt_sec < 1) then
+          ! Sections are numbered from 1. A non-positive section would be
+          ! written to the density files and used as an array index later.
+          sec = 1
+          !$OMP ATOMIC UPDATE
+          nrSection_clamped = nrSection_clamped + 1
+        else if (opt_sec > MAX_SECTIONS) then
           sec = MAX_SECTIONS
           ! Count the clamped sections and let main.F90 report the total once at
           ! the end of the run. This is on the emission path and called per
@@ -177,6 +187,12 @@ contains
   ! See mod_global for list of removal flags
   ! if particles_mask(i) is .true. then the particle is active
   ! if particles_mask(i) is .false. then the particle is inactive and should be removed
+  ! Thread safety: the counters are updated atomically and each call writes only
+  ! the slots of particle i, so different particles can be marked from parallel
+  ! threads. The "already marked" test below is not atomic, though: if two
+  ! threads can mark the same particle (e.g. an ion claimed by two electrons),
+  ! the caller must serialize them and re-check particles_mask inside a critical
+  ! section, as the recombination code in mod_collisions does.
   subroutine Mark_Particles_Remove(i, m)
     integer, intent(in) :: i, m
     integer             :: emit, k
@@ -543,6 +559,7 @@ contains
       ! This should not happen, but just in case.
       if (nrElec < 0) nrElec = 0
       if (nrIon < 0) nrIon = 0
+      if (nrAtom < 0) nrAtom = 0
 
       nrElecIon = nrElec + nrIon
       nrPart = nrElecIon + nrAtom

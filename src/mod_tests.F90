@@ -13,6 +13,7 @@ module mod_tests
   use mod_collisions, only: normal_dist, folded_normal_dist, folded_normal_max, &
                           & Calculate_Kramers_Cross_Section, Place_Atoms_Cylinder
   use mod_cuba_integration
+  use mod_kevin_rjgtf_v2, only: Get_Kevin_Jgtf_v2, oGTF_ns
   use mod_polynomialroots, only: QuarticRoots
   implicit none
 
@@ -246,6 +247,9 @@ contains
     call Test_Place_Atoms_Cylinder()
 
     print *, ''
+    call Test_oGTF()
+
+    print *, ''
     call Test_Cuba_Integration()
 
     print *, ''
@@ -257,7 +261,6 @@ contains
     print *, ''
     call Test_Image_Charge()
 
-    !call Test_Acceleration_With_Image_Charge()
 
     print *, ''
     call Test_Particle_Bookkeeping()
@@ -292,7 +295,6 @@ contains
     print *, ''
     call Test_Transit_Time()
 
-    !call Test_Many_Particles()
 
     print *, ''
     call Test_Tip_Acceleration()
@@ -703,213 +705,6 @@ contains
     print *, ''
   end subroutine Test_Image_Charge
 
-  !-----------------------------------------------------------------------------
-  ! Test the Acceleration calculations
-  ! Two electrons and one ion are placed in the system
-  ! The acceleration is calculated using Coulomb's law and also with the
-  ! Calculate Acceleration subroutine.
-  subroutine Test_Acceleration_With_Image_Charge()
-    double precision, dimension(1:3) :: R_1, R_1a, R_1b
-    double precision, dimension(1:3) :: R_2, R_2a, R_2b
-    double precision, dimension(1:3) :: R_3, R_3a, R_3b
-    double precision, dimension(1:3) :: E_test, par_vel, E_pos, E_python
-
-    double precision, dimension(1:3) :: a_1, a_12, a_13, a_1E, a_1_res
-    double precision, dimension(1:3) :: a_2, a_21, a_23, a_2E, a_2_res
-    double precision, dimension(1:3) :: a_3, a_31, a_32, a_3E, a_3_res
-    double precision, dimension(1:3) :: a_11a, a_11b, a_12a, a_12b, a_13a, a_13b
-    double precision, dimension(1:3) :: a_21a, a_21b, a_22a, a_22b, a_23a, a_23b
-    double precision, dimension(1:3) :: a_31a, a_31b, a_32a, a_32b, a_33a, a_33b
-
-    double precision, parameter      :: d_test = 100.0d0*length_scale
-    double precision, parameter      :: V_test = 2.0d0 ! V
-    double precision, parameter      :: delta_t_test = 0.25d-15 ! Time step
-
-    double precision, parameter      :: pre_fac_c_test = q_0**2/(4.0d0*pi*epsilon_0*epsilon_r)
-    double precision, parameter      :: pre_fac_E_test = q_0/m_0
-
-    ! We must use OMP MASTER here because the variables declared above
-    ! are private for each thread and are NOT shared.
-    print *, 'Running test for acceleration with image charge'
-
-    ! Electric field in the system
-    E_test = (/ 0.0d0, 0.0d0, -1.0d0*V_test/d_test /)
-
-    !--------------------------------------------------------------------------
-    ! Location of particles
-    R_1 = (/  3.0d0, -10.0d0, 2.0d0 /) * length_scale
-    R_2 = (/ -9.0d0,  26.0d0, 80.0d0 /) * length_scale
-    R_3 = (/  6.0d0, -24.0d0, 56.53d0 /) * length_scale
-
-    ! Location of image charge partners
-    ! Particle 1
-    ! Above (Charge: Positive)
-    R_1a = R_1
-    R_1a(3) = 2.0d0*d_test - R_1a(3)
-
-    ! Below (Charge: Positive)
-    R_1b = R_1
-    R_1b(3) = -1.0d0*R_1b(3)
-
-    ! Particle 2
-    ! Above (Charge: Positive)
-    R_2a = R_2
-    R_2a(3) = 2.0d0*d_test - R_2a(3)
-
-    ! Below (Charge: Positive)
-    R_2b = R_2
-    R_2b(3) = -1.0d0*R_2b(3)
-
-    ! Particle 3
-    ! Above (Charge: Negative)
-    R_3a = R_3
-    R_3a(3) = 2.0d0*d_test - R_3a(3)
-
-    ! Below (Charge: Negative)
-    R_3b = R_3
-    R_3b(3) = -1.0d0*R_3b(3)
-
-    !--------------------------------------------------------------------------
-    ! Calculate the acceleration
-    ! Particle 1
-    ! Acceleration from other particles
-    a_12  = +1.0d0*pre_fac_c_test * (R_1 - R_2) / norm2(R_1 - R_2)**3
-    a_13  = -1.0d0*pre_fac_c_test * (R_1 - R_3) / norm2(R_1 - R_3)**3
-
-    ! Acceleration from image charge partners
-    ! Self (-q*+q = -q**2)
-    a_11a = -1.0d0*pre_fac_c_test * (R_1 - R_1a) / norm2(R_1 - R_1a)**3
-    a_11b = -1.0d0*pre_fac_c_test * (R_1 - R_1b) / norm2(R_1 - R_1b)**3
-    ! Other electron (-q*+q = -q**2)
-    a_12a = -1.0d0*pre_fac_c_test * (R_1 - R_2a) / norm2(R_1 - R_2a)**3
-    a_12b = -1.0d0*pre_fac_c_test * (R_1 - R_2b) / norm2(R_1 - R_2b)**3
-    ! Other ion (-q*-q = +q**2)
-    a_13a = +1.0d0*pre_fac_c_test * (R_1 - R_3a) / norm2(R_1 - R_3a)**3
-    a_13b = +1.0d0*pre_fac_c_test * (R_1 - R_3b) / norm2(R_1 - R_3b)**3
-
-    ! Acceleration from the electric field in the diode
-    a_1E = -1.0d0*pre_fac_E_test * E_test
-
-    a_1 = a_12 + a_13 + a_11a + a_11b + a_12a + a_12b + a_13a + a_13b + a_1E
-
-    ! Particle 2
-    ! Acceleration from other particles
-    a_21  = +1.0d0*pre_fac_c_test * (R_2 - R_1) / norm2(R_2 - R_1)**3
-    a_23  = -1.0d0*pre_fac_c_test * (R_2 - R_3) / norm2(R_2 - R_3)**3
-
-    ! Acceleration from image charge partners
-    ! Other electron (-q*+q = -q**2)
-    a_21a = -1.0d0*pre_fac_c_test * (R_2 - R_1a) / norm2(R_2 - R_1a)**3
-    a_21b = -1.0d0*pre_fac_c_test * (R_2 - R_1b) / norm2(R_2 - R_1b)**3
-    ! Self (-q*+q = -q**2)
-    a_22a = -1.0d0*pre_fac_c_test * (R_2 - R_2a) / norm2(R_2 - R_2a)**3
-    a_22b = -1.0d0*pre_fac_c_test * (R_2 - R_2b) / norm2(R_2 - R_2b)**3
-    ! Other ion (-q*-q = +q**2)
-    a_23a = +1.0d0*pre_fac_c_test * (R_2 - R_3a) / norm2(R_2 - R_3a)**3
-    a_23b = +1.0d0*pre_fac_c_test * (R_2 - R_3b) / norm2(R_2 - R_3b)**3
-
-    ! Acceleration from the electric field in the diode
-    a_2E = -1.0d0*pre_fac_E_test * E_test
-
-    a_2 = a_21 + a_23 + a_21a + a_21b + a_22a + a_22b + a_23a + a_23b + a_2E
-
-    ! Particle 3
-    ! Acceleration from other particles
-    a_31  = -1.0d0*pre_fac_c_test * (R_3 - R_1) / norm2(R_3 - R_1)**3
-    a_32  = -1.0d0*pre_fac_c_test * (R_3 - R_2) / norm2(R_3 - R_2)**3
-
-    ! Acceleration from image charge partners
-    ! Other electron (+q*+q = +q**2)
-    a_31a = +1.0*pre_fac_c_test * (R_3 - R_1a) / norm2(R_3 - R_1a)**3
-    a_31b = +1.0*pre_fac_c_test * (R_3 - R_1b) / norm2(R_3 - R_1b)**3
-    ! Other electron (+q*+q = +q**2)
-    a_32a = +1.0*pre_fac_c_test * (R_3 - R_2a) / norm2(R_3 - R_2a)**3
-    a_32b = +1.0*pre_fac_c_test * (R_3 - R_2b) / norm2(R_3 - R_2b)**3
-    ! Self (+q*-q = -q**2)
-    a_33a = -1.0*pre_fac_c_test * (R_3 - R_3a) / norm2(R_3 - R_3a)**3
-    a_33b = -1.0*pre_fac_c_test * (R_3 - R_3b) / norm2(R_3 - R_3b)**3
-
-    ! Acceleration from the electric field in the diode
-    a_3E = +1.0d0*pre_fac_E_test * E_test
-
-    a_3 = a_31 + a_32 + a_31a + a_31b + a_32a + a_32b + a_33a + a_33b + a_3E
-
-    ! Set input variables
-    call Setup_Test_System(d_test, delta_t_test, 100, V_test, .true., 0)
-
-    ! Add particles
-    par_vel = 0.0d0
-    call Add_Particle(R_1, par_vel, species_elec, 1, 0, -1)
-    call Add_Particle(R_2, par_vel, species_elec, 1, 0, -1)
-    call Add_Particle(R_3, par_vel, species_ion, 1, 0, -1)
-
-    ! Add_Particle seeds the Beeman history with the vacuum-field
-    ! acceleration. This test calls the acceleration routine directly, which
-    ! accumulates on top of particles_cur_accel; clear the history first like
-    ! the position update does in a production step.
-    particles_cur_accel(:, 1:nrPart)   = 0.0d0
-    particles_prev_accel(:, 1:nrPart)  = 0.0d0
-    particles_prev2_accel(:, 1:nrPart) = 0.0d0
-
-    call Update_Particle_Acceleration(1)
-    ! call Calculate_Acceleration_Particles()
-
-    ! Test the field at this location
-    par_vel = (/ -4.55, -2.34, 96.44 /) * length_scale
-    E_pos = Calc_Field_at(par_vel)
-
-    ! Results from the acceleration
-    a_1_res = particles_cur_accel(:, 1)
-    a_2_res = particles_cur_accel(:, 2)
-    a_3_res = particles_cur_accel(:, 3)
-
-    if (all(abs(a_1 - a_1_res)/a_1 < tolerance_rel)) then
-      print *, 'Particle 1 PASSED'
-    else
-      print *, 'Particle 1 FAILED'
-      print *, a_1_res
-      print *, a_1
-      print *, ''
-    end if
-
-    if (all(abs(a_2 - a_2_res)/a_2 < tolerance_rel)) then
-      print *, 'Particle 2 PASSED'
-    else
-      print *, 'Particle 2 FAILED'
-      print *, 'Results'
-      print *, a_2_res
-      print *, 'Expected'
-      print *, a_2
-      print *, 'Difference'
-      print *, abs(a_2 - a_2_res)
-      print *, all(abs(a_2 - a_2_res) < tolerance_rel)
-      print *, ''
-    end if
-
-    if (all(abs(a_3 - a_3_res)/a_3 < tolerance_rel)) then
-      print *, 'Particle 3 PASSED'
-    else
-      print *, 'Particle 3 FAILED'
-      print *, a_3_res
-      print *, a_3
-      print *, ''
-    end if
-
-    !E_python = (/ 6192429.94450208d0,  -4866704.16373579d0, -17454923.69763095d0 /) ! Results from Python script (no image charge)
-    E_python = (/ -102526.05673208d0, 421022.84663293d0, -20456407.74487634d0 /)
-    if (all(abs(E_python - E_pos)/E_python < tolerance_rel)) then
-      print *, 'Electric field PASSED'
-    else
-      print *, 'Electric field FAILED'
-      print *, 'E_python = ', E_python
-      print *, 'E_pos = ', E_pos
-      print *, 'abs(E_python - E_pos)/E_python = ', abs(E_python - E_pos)/E_python
-      print *, ''
-    end if
-
-    print *, 'Acceleration test with image charge finished'
-    print *, ''
-  end subroutine Test_Acceleration_With_Image_Charge
 
   !-----------------------------------------------------------------------------
   ! We can compute the transit time of a single electron in the system using
@@ -2155,6 +1950,49 @@ contains
     end subroutine Check_Gas_Cylinder
   end subroutine Test_Place_Atoms_Cylinder
 
+  !-----------------------------------------------------------------------------
+  ! Regression test of the oGTF thermal-field emission model. The reference
+  ! values are from the implementation that was checked bitwise against Kevin
+  ! Jensen's Matlab code (FUNgtfns.m) under Octave. The points cover the three
+  ! regimes: field (n > 1), thermal (n < 1) and intermediate (n = 1).
+  subroutine Test_oGTF()
+    double precision, parameter :: phi = 4.5d0, chem = 7.0d0
+    double precision, parameter :: F_ref(1:5) = (/ 5.0d0, 0.5d0, 2.0d0, 3.0d0, 1.0d0 /)       ! eV/nm
+    double precision, parameter :: T_ref(1:5) = (/ 300.0d0, 2000.0d0, 1500.0d0, 1000.0d0, 1800.0d0 /) ! K
+    double precision, parameter :: J_ref(1:5) = (/ 3.8839820256153127d+05, 3.4412007626228558d-01, &
+                                                 & 2.4188196737781089d+00, 8.0749582474153172d+01, &
+                                                 & 3.6497076537298484d-01 /) ! A/cm^2
+    double precision, parameter :: n_ref(1:5) = (/ 8.3950426321162368d+00, 2.7673419203805272d-01, &
+                                                 & 1.0d0, 1.5370926796150834d+00, 5.1712175569540342d-01 /)
+    double precision, parameter :: s_ref(1:5) = (/ 7.6054477142769850d+00, 7.6560199003542365d+01, &
+                                                 & 2.1652361502689164d+01, 1.5904980704649935d+01, &
+                                                 & 4.1141227005659161d+01 /)
+    double precision, parameter :: tol = 1.0d-10 ! relative
+    double precision            :: J, n, s
+    character(len=64)           :: label
+    integer                     :: k
+
+    print *, 'Starting oGTF test'
+
+    do k = 1, size(F_ref)
+      call oGTF_ns(F_ref(k), T_ref(k), phi, chem, J, n, s)
+      write(label, '(a, f3.1, a, f6.1, a)') 'oGTF F = ', F_ref(k), ' eV/nm, T = ', T_ref(k), ' K'
+      call Assert_True(abs(J/J_ref(k) - 1.0d0) < tol, trim(label)//': J')
+      call Assert_True(abs(n/n_ref(k) - 1.0d0) < tol, trim(label)//': n')
+      call Assert_True(abs(s/s_ref(k) - 1.0d0) < tol, trim(label)//': s')
+    end do
+
+    ! The wrapper takes V/m (either sign) and returns A/m^2
+    J = Get_Kevin_Jgtf_v2(-3.0d9, 1000.0d0, phi)
+    call Assert_True(abs(J/(J_ref(4)*1.0d4) - 1.0d0) < tol, 'oGTF wrapper: units and field sign')
+
+    ! No field, no emission
+    call Assert_True(Get_Kevin_Jgtf_v2(0.0d0, 1000.0d0, phi) == 0.0d0, 'oGTF wrapper: zero field gives zero current')
+
+    print *, 'oGTF test finished'
+    print *, ''
+  end subroutine Test_oGTF
+
   ! Solve the quartic with coefficients a (constant term first) and check that
   ! QuarticRoots reports four real roots, returned in ascending order.
   subroutine Check_Quartic_Ascending(a, expect, label)
@@ -2607,54 +2445,4 @@ contains
     print *, ''
   end subroutine Test_Tip_System
 
-  !-----------------------------------------------------------------------------
-  ! A test with 1000 particles
-  !
-  subroutine Test_Many_Particles()
-    double precision, parameter      :: d_test = 100.0d0*length_scale
-    double precision, parameter      :: V_test = 2.0d0 ! V
-    double precision, parameter      :: delta_t_test = 0.25d-15 ! Time step
-
-    integer, parameter               :: n_par = 1000 ! Number of particles to read from the input file
-    double precision, dimension(1:3) :: par_pos, par_vel
-
-    integer                          :: ud_data, i, IFAIL
-
-    print *, 'Starting many particles test'
-
-    ! Set up the test system for 1000 time steps
-    call Setup_Test_System(d_test, delta_t_test, 1000, V_test, .true., 0)
-
-    ! Open the file with initial positions of particles
-    open(newunit=ud_data, iostat=IFAIL, file='rand_pos_init.dt', status='OLD', action='read')
-    if (IFAIL /= 0) then
-      print '(a)', 'RUMDEED: ERROR UNABLE TO OPEN file input'
-      return
-    end if
-
-    do i = 1, n_par
-      ! Set the intial position and velocity
-      read(unit=ud_data, fmt=*) par_pos ! Read the next line
-      par_vel = 0.0d0
-
-      ! Add the particle to the system
-      call Add_Particle(par_pos, par_vel, species_elec, 1, 0, -1)
-    end do
-
-    ! Start the simulation
-    do i = 1, steps
-
-      ! Do Emission
-      !call emission code
-
-      ! Update the position of all particles
-      !print *, 'Update position'
-      call Update_Position(i)
-
-      ! Remove particles from the system
-      call Remove_Particles(i)
-    end do
-
-    print *, 'Many particles test finished'
-  end subroutine Test_Many_Particles
 end module mod_tests

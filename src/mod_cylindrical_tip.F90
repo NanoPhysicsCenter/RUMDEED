@@ -290,6 +290,14 @@ subroutine Create_KD_Tree()
     ! Rewind to the start of the file
     rewind(ud_meshdata)
 
+    ! An empty or truncated file would otherwise fail later with an obscure
+    ! run-time error (the field interpolation uses 4 nearest neighbours).
+    if (n_points < 4) then
+      print '(a, a, a, i0, a)', 'RUMDEED: ERROR file ', trim(filename_meshdata), ' has ', n_points, &
+            & ' data lines, at least 4 are needed'
+      error stop 1
+    end if
+
     ! Allocate the arrays to hold the file
     allocate(kd_mesh(1:3, 1:n_points))
     allocate(kd_data(1:3, 1:n_points))
@@ -348,6 +356,14 @@ subroutine Create_KD_Tree()
 
     ! Rewind to the start of the file
     rewind(ud_meshdata_1V)
+
+    ! An empty or truncated file would otherwise fail later with an obscure
+    ! run-time error (the field interpolation uses 4 nearest neighbours).
+    if (n_points < 4) then
+      print '(a, a, a, i0, a)', 'RUMDEED: ERROR file ', trim(filename_meshdata_1V), ' has ', n_points, &
+            & ' data lines, at least 4 are needed'
+      error stop 1
+    end if
 
     ! Allocate the arrays to hold the file
     allocate(kd_mesh_1V(1:3, 1:n_points))
@@ -416,6 +432,14 @@ subroutine Create_KD_Tree()
 
     ! Rewind to the start of the file
     rewind(ud_imagedata)
+
+    ! An empty or truncated file would otherwise fail later with an obscure
+    ! run-time error (the image-charge interpolation uses 4 nearest neighbours).
+    if (n_points < 4) then
+      print '(a, a, a, i0, a)', 'RUMDEED: ERROR file ', trim(filename_imagedata), ' has ', n_points, &
+            & ' data lines, at least 4 are needed'
+      error stop 1
+    end if
 
     ! Allocate the arrays to hold the file
     allocate(kd_image_elec_pos(1:3, 1:n_points))

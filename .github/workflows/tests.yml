@@ -25,9 +25,9 @@ jobs:
           sudo apt-get install -y gfortran gcc make wget
 
       - name: Download Cuba library
-        # The makefile would normally call the interactive cuba/get-cuba.sh
-        # script. By placing the tarball here ahead of time, make sees the file
-        # already exists and skips the interactive download.
+        # Download the tarball here and check its md5 sum, so that a failed
+        # download shows up as its own step. make then sees the file already
+        # exists and skips cuba/get-cuba.sh.
         run: |
           wget -q https://feynarts.de/cuba/Cuba-4.2.2.tar.gz -O cuba/Cuba-4.2.2.tar.gz
           cd cuba && md5sum -c md5hash.md5
@@ -51,3 +51,9 @@ jobs:
           cp build/RUMDEED.out "$rundir/RUMDEED.out"
           cd "$rundir"
           ./RUMDEED.out
+
+      - name: Run input checks
+        # Bad input (zero gap, zero time step, unknown mode, ...) must stop
+        # with a non-zero exit status, and a short planar run with disabled
+        # planes must finish with exit status 0.
+        run: tests/input_checks.sh build/RUMDEED.out

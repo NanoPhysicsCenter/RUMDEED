@@ -63,13 +63,21 @@ def Calc_Entropy(Mat, x_len, y_len, w_1, w_2, r_mean):
                 if (np.abs(w_n - w) > 1.0E-6):
                     edge_length = edge_length + 1.0*x_len
 
+    if (n_1 + n_2) == 0:
+        raise ValueError('Calc_Entropy: no cell of the matrix has the work function w_1 or w_2')
+
     d = r_mean
     p_1 = n_1 / (n_1 + n_2)
     p_2 = n_2 / (n_1 + n_2)
 
     edge_length = edge_length / 2.0 # Divide with two because we double count 
 
-    H_s = -edge_length/d*p_1*np.log(p_1)/np.log(2) - edge_length/d*p_2*np.log(p_2)/np.log(2)
+    # -p*log2(p), taken as 0 for p = 0 (a matrix with a single work function
+    # value), where log(0) would give nan
+    def plog2(p):
+        return 0.0 if p == 0 else -p*np.log(p)/np.log(2)
+
+    H_s = edge_length/d*plog2(p_1) + edge_length/d*plog2(p_2)
     return H_s
 
 # ----------------------------------------------------------------

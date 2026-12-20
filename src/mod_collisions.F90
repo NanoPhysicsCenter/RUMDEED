@@ -1384,7 +1384,7 @@ subroutine Do_Discrete_Ionization_old(step,nrIonizations)
                   else if (t3_i == 0 .and. t3_r > 0 .and. t3_r <= time_step) then
                     ionization = .true.
                     t = t3_r
-                  else if (t4_i == 0 .and. t4_r > 0 .and. t3_r <= time_step) then
+                  else if (t4_i == 0 .and. t4_r > 0 .and. t4_r <= time_step) then
                     ionization = .true.
                     t = t4_r
                   end if
@@ -1981,6 +1981,14 @@ subroutine Read_Cross_Section()
   ! Rewind to the start of the file
   rewind(ud_cross)
 
+  ! An empty or truncated file would otherwise fail later with an obscure
+  ! run-time error (the cross section is interpolated between two table entries).
+  if (n < 2) then
+    print '(a, a, a, i0, a)', 'RUMDEED: ERROR file ', trim(filename_tot), ' has ', n, &
+          & ' data lines, at least 2 are needed'
+    error stop 1
+  end if
+
   ! Read the file into the array
   do i = 1, n
     read(ud_cross, *, iostat=IFAIL, iomsg=iomsg) N2_tot_cross(i, 1), N2_tot_cross(i, 2)
@@ -2025,6 +2033,14 @@ subroutine Read_Cross_Section()
 
   ! Rewind to the start of the file
   rewind(ud_cross)
+
+  ! An empty or truncated file would otherwise fail later with an obscure
+  ! run-time error (the cross section is interpolated between two table entries).
+  if (n < 2) then
+    print '(a, a, a, i0, a)', 'RUMDEED: ERROR file ', trim(filename_ion), ' has ', n, &
+          & ' data lines, at least 2 are needed'
+    error stop 1
+  end if
 
   ! Read the file into the array
   do i = 1, n

@@ -284,7 +284,7 @@ module mod_global
   ! the Fowler-Nordheim one produced 2.6 million messages (7.8 million lines) in
   ! a 10 step run -- so they are
   ! only counted here and reported once, at the end of the run, in main.F90.
-  integer(kind=8) :: nrSection_clamped    ! Section index clamped to MAX_SECTIONS by Add_Particle
+  integer(kind=8) :: nrSection_clamped    ! Section index clamped to 1:MAX_SECTIONS by Add_Particle
   integer(kind=8) :: nrEmit_index_invalid ! Emitter index outside 1:MAX_EMITTERS in Mark_Particles_Remove
   integer(kind=8) :: nrFN_l_clamped       ! Fowler-Nordheim l > 1 clamped to 1 in t_y/v_y
   logical          :: fn_l_clamp_printed = .false. ! The first l > 1 clamp error was already printed live (the t_y/v_y clamp sites in the emission modules)

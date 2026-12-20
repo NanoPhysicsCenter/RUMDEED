@@ -17,12 +17,25 @@ GIT_VERSION := $(shell git describe --dirty --always --tags || echo `date +'%d/%
 
 CUBA_LIB=../cuba/lib/libcuba.a
 
-ifndef OPENMP
-OPENMP = yes # Set to something else to disable OpenMP
+# OPENMP=yes (default) or OPENMP=no. Also accepts true/false, on/off and 1/0
+# in any case; anything else is an error rather than silently disabling OpenMP.
+OPENMP ?= yes
+OPENMP_LC := $(shell echo '$(strip $(OPENMP))' | tr '[:upper:]' '[:lower:]')
+ifneq (,$(filter yes true on 1,$(OPENMP_LC)))
+OPENMP_ON := yes
 $(info Using OpenMP)
-else
+else ifneq (,$(filter no false off 0,$(OPENMP_LC)))
+OPENMP_ON :=
 $(info OpenMP disabled)
+else
+$(error OPENMP must be yes or no, got '$(OPENMP)')
 endif
+
+# NATIVE=yes (default) tunes the code for the CPU of the build machine
+# (-march=native, -xHost). The binary may then fail with "illegal instruction"
+# on older CPUs. Use NATIVE=no for a binary that runs on other machines, e.g.
+# when the login node of a cluster differs from the compute nodes.
+NATIVE ?= yes
 
 TESTING_MODE ?= 2 # Set to 1 to enable testing mode
 
@@ -43,12 +56,15 @@ endif
 # INTEL FORTRAN CLASSIC
 ifeq ($(FC),ifort)
 $(info Using Intel Fortran Classic)
-FFLAGS=-O2 -xHost -ip -ipo #-fp-model precise -g
+FFLAGS=-O2 -ip -ipo #-fp-model precise -g
+ifeq ($(strip $(NATIVE)),yes)
+FFLAGS+=-xHost
+endif
 #-fltconsistency
 #-prec-div -prec-sqrt
 #-fp-model precise
 #FFLAGS=-check all -g -warn interfaces -warn all -traceback -ftrapuv
-ifneq (,$(findstring yes,$(OPENMP)))
+ifneq (,$(OPENMP_ON))
 FFLAGS+=-qopenmp
 endif
 endif
@@ -56,8 +72,11 @@ endif
 # NEW INTEL FORTRAN
 ifeq ($(FC),ifx)
 $(info Using New Intel Fortran Compiler)
-FFLAGS = -O2 -xHost -ipo
-ifneq (,$(findstring yes,$(OPENMP)))
+FFLAGS = -O2 -ipo
+ifeq ($(strip $(NATIVE)),yes)
+FFLAGS += -xHost
+endif
+ifneq (,$(OPENMP_ON))
 FFLAGS += -fopenmp
 endif
 endif
@@ -66,14 +85,16 @@ endif
 # ifeq ($(FC),gfortran)
 ifneq (,$(findstring gfortran,$(FC)))
 $(info Using GNU Fortran)
-FFLAGS = -O3 -march=native -flto=auto -ffree-line-length-none
+FFLAGS = -O3 -flto=auto -ffree-line-length-none
+ifeq ($(strip $(NATIVE)),yes)
+FFLAGS += -march=native
+endif
 #FFLAGS=-g -fcheck=all -Wall -fbacktrace -ffpe-trap=invalid,zero,overflow,underflow
-ifneq (,$(findstring yes,$(OPENMP)))
+ifneq (,$(OPENMP_ON))
 FFLAGS+=-fopenmp
 else
 FFLAGS+=-fno-openmp
 endif
-$(info $$OPENMP is [${OPENMP}])
 endif
 
 # PGI FORTRAN
@@ -82,7 +103,7 @@ $(info Using PGI Fortran)
 FFLAGS=-fast
 #FFLAGS=-fast -Minfo -Mllvm
 #FFLAGS=-g -gopt -Mbounds -Mchkfpstk -Mchkfpstk -Mchkfpstk -Melf -traceback
-ifneq (,$(findstring yes,$(OPENMP)))
+ifneq (,$(OPENMP_ON))
 FFLAGS+=-mp
 endif
 endif
@@ -92,7 +113,7 @@ ifeq ($(FC),nvfortran)
 $(info Using NVidia Fortran)
 #FFLAGS=-O3 -fastsse -Mipa=fast,inline -Munroll
 FFLAGS=-O3 -fastsse
-ifneq (,$(findstring yes,$(OPENMP)))
+ifneq (,$(OPENMP_ON))
 FFLAGS+=-mp
 endif
 # OpenACC offload of the N-body kernels (see mod_verlet.F90).
@@ -118,8 +139,11 @@ endif
 
 ifeq ($(FC),flang)
 $(info Using AMD Fortran)
-FFLAGS=-O3 -march=native -D_AOCC_=1
-ifneq (,$(findstring yes,$(OPENMP)))
+FFLAGS=-O3 -D_AOCC_=1
+ifeq ($(strip $(NATIVE)),yes)
+FFLAGS+=-march=native
+endif
+ifneq (,$(OPENMP_ON))
 FFLAGS+=-fopenmp
 endif
 endif
@@ -246,7 +270,8 @@ mod_pair.mod: mod_pair.o
 	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
 
 mod_tests.o: ../src/mod_tests.F90 mod_global.mod mod_verlet.mod mod_pair.mod mod_field_emission_v2.mod mod_emission_tip.mod \
-             mod_work_function.mod mod_collisions.mod mod_cuba_integration.mod mod_polynomialroots.mod
+             mod_work_function.mod mod_collisions.mod mod_cuba_integration.mod mod_polynomialroots.mod \
+             mod_kevin_rjgtf_v2.mod
 		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_tests.F90
 
 mod_tests.mod: mod_tests.o
@@ -384,7 +409,7 @@ clean:
 		rm -f $(TESTING_MODE_STAMP)
 		rm -f $(CUBA_LIB)
 		rm -f ../cuba/Cuba-4.2.2/libcuba.a
-		cd ../cuba/Cuba-4.2.2/ && make clean
+		if [ -d ../cuba/Cuba-4.2.2 ]; then cd ../cuba/Cuba-4.2.2/ && $(MAKE) clean; fi
 
 install:
 		cp $(PROJECT_NAME).out ../data/

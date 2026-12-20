@@ -94,6 +94,11 @@ else:
     if Vacuum_Process.wait() != 0:
         failed = True
         print(bcolors.FAIL + 'GNU SERIAL run FAILED' + bcolors.ENDC)
+    # Bad input must exit non-zero, disabled planes must not crash
+    check_process = subprocess.Popen(["../../input_checks.sh", "./RUMDEED.out"], shell=False, stderr=subprocess.STDOUT)
+    if check_process.wait() != 0:
+        failed = True
+        print(bcolors.FAIL + 'GNU SERIAL input checks FAILED' + bcolors.ENDC)
     os.chdir('../../')
 
 print('')
@@ -121,6 +126,11 @@ else:
     if Vacuum_Process.wait() != 0:
         failed = True
         print(bcolors.FAIL + 'GNU OpenMP run FAILED' + bcolors.ENDC)
+    # Bad input must exit non-zero, disabled planes must not crash
+    check_process = subprocess.Popen(["../../input_checks.sh", "./RUMDEED.out"], shell=False, stderr=subprocess.STDOUT)
+    if check_process.wait() != 0:
+        failed = True
+        print(bcolors.FAIL + 'GNU OpenMP input checks FAILED' + bcolors.ENDC)
     os.chdir('../../')
 
 print('')
@@ -131,7 +141,9 @@ print('')
 os.chdir('../build/')
 print('Cleaining up')
 make_process = subprocess.Popen(["make", "clean"], shell=False, stderr=subprocess.STDOUT, stdout=subprocess.DEVNULL)
-make_process.wait()
+if make_process.wait() != 0:
+    failed = True
+    print(bcolors.FAIL + 'make clean FAILED' + bcolors.ENDC)
 
 if failed:
     print(bcolors.FAIL + bcolors.BOLD + 'SOME BUILDS OR RUNS FAILED' + bcolors.ENDC)

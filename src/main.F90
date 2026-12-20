@@ -269,7 +269,7 @@ program RUMDEED
   ! counted where they happen, so they are reported once here.
   if (nrSection_clamped > 0) then
     print '(a, i0, a)', 'RUMDEED: WARNING ', nrSection_clamped, &
-        & ' particles had their section index clamped to MAX_SECTIONS. Increase MAX_SECTIONS'
+        & ' particles had their section index clamped to 1:MAX_SECTIONS. Increase MAX_SECTIONS if it was the upper bound'
   end if
   if (nrEmit_index_invalid > 0) then
     print '(a, i0, a)', 'RUMDEED: WARNING ', nrEmit_index_invalid, &
@@ -480,7 +480,7 @@ contains
 
     ! steps: Number of time steps that the program will simulate
     if (steps <= 0) then
-      print '(a)', 'ERROR: steps <= 0'
+      print '(a, i0)', 'RUMDEED: ERROR STEPS must be positive, STEPS = ', steps
       error stop 1
     end if
 

@@ -17,12 +17,13 @@ make CC=gcc FC=nvfortran ACC=gpu       # OpenACC offload of the N^2 kernel (GPU_
 make CC=gcc FC=nvfortran ACC=multicore OPENMP=no   # OpenACC on CPU, for testing without a GPU
 make POLARSO=yes                       # MKL PARDISO Laplace solver (ILP64, 8-byte default ints)
 cd build && make all OPENMP=no         # serial build
+make NATIVE=no                         # no -march=native/-xHost: binary portable to older CPUs
 ```
 
-- First build downloads and builds the Cuba library into `cuba/` (needs `wget`). **Do not run the first build with `make -j`**: Cuba's own `ar` steps race and corrupt `libcuba.a`. Build `../cuba/lib/libcuba.a` serially first; afterwards `-j` is fine.
+- First build downloads and builds the Cuba library into `cuba/` (needs `wget`; `cuba/get-cuba.sh` prompts only when run from a terminal, `CUBA_DOWNLOAD=yes` skips it). **Do not run the first build with `make -j`**: Cuba's own `ar` steps race and corrupt `libcuba.a`. Build `../cuba/lib/libcuba.a` serially first; afterwards `-j` is fine.
 - `make clean` (in `build/`) also deletes `libcuba.a`, which then gets rebuilt. To force a recompile of RUMDEED only, delete `build/*.o *.mod RUMDEED.out` instead.
 - Module dependencies in `build/makefile` are **hand-written** per object. A new `use` of a module, or a new source file, needs its rule updated there (a missing dependency gives stale objects silently).
-- `.F90` files are preprocessed (`#ifdef _OPENMP`, `_TESTING_MODE_`, `_POLARSO_`, `_GIT_VERSION_`); lowercase `.f90` files are **not** (FFLAGS has no `-cpp`). Only `!$`/`!$OMP` sentinels work in `.f90`.
+- `.F90` files are preprocessed (`#ifdef _OPENMP`, `_TESTING_MODE_`, `_POLARSO_`, `_GIT_VERSION_`; `_TESTING_MODE_` is passed to every `.F90` compile, `_GIT_VERSION_` only to `main.F90`); lowercase `.f90` files are **not** (FFLAGS has no `-cpp`). Only `!$`/`!$OMP` sentinels work in `.f90`.
 - `src/mod_collisions copy.F90` and `src/mod_verlet copy.F90` are stale copies that are not built.
 
 ## Tests
@@ -35,7 +36,8 @@ mkdir -p /tmp/rt/pos /tmp/rt/accel && cp build/RUMDEED.out tests/input tests/wor
 cd /tmp/rt && OMP_NUM_THREADS=4 ./RUMDEED.out    # ends with "Test summary: N passed, M failed", exit 1 on failure
 ```
 
-- `make test` runs `tests/compilers.py`, which does clean GNU serial and GNU OpenMP builds and runs the suite with each (slow: two full rebuilds).
+- `tests/input_checks.sh build/RUMDEED.out` checks exit statuses: bad input (zero gap, zero time step, unknown mode, …) must exit 1, and a short planar run with disabled planes must exit 0. Add a case there for every new input validation.
+- `make test` runs `tests/compilers.py`, which does clean GNU serial and GNU OpenMP builds and runs the suite and the input checks with each (slow: two full rebuilds).
 - CI (`.github/workflows/tests.yml`) does the same steps for `OPENMP=no` and `yes`.
 - There is no per-test selection: to run one test, comment out the other `call Test_...` lines in `Run_Tests` temporarily. New tests are subroutines in `mod_tests.F90` using `Assert_True` / `Assert_Close` / `Assert_Close_Vec`, called from `Run_Tests`.
 - Thread-sensitive code should also be checked with `OMP_NUM_THREADS=1`, a larger count, and `OMP_DYNAMIC=true`.

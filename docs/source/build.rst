@@ -41,6 +41,16 @@ For instance, if you want to compile using the Intel compilers, utilize the foll
 
    make CC=icx FC=ifx
 
+OpenMP is enabled by default; ``make OPENMP=no`` builds a serial executable. ``OPENMP`` accepts
+``yes``/``no`` (also ``true``/``false``, ``on``/``off`` and ``1``/``0``, in any case); any other
+value stops the build with an error.
+
+By default the code is tuned for the processor of the machine it is compiled on
+(``-march=native`` with gfortran, ``-xHost`` with the Intel compilers). Such an executable can fail with
+an "illegal instruction" error on a machine with an older processor, for example when a cluster's
+login node is newer than its compute nodes. Use ``make NATIVE=no`` to build an executable that runs
+on any machine of the same architecture.
+
 Please refer to the :ref:`Input files and running the code <run>` section in the documentation for further instructions on running the code.
 
 Building for NVIDIA GPUs (OpenACC)
@@ -105,6 +115,8 @@ Cuba library
 ------------
 The code uses the `Cuba library <https://feynarts.de/cuba/>`_ for numerical integration :cite:p:`HAHN200578`.
 When executing the makefile, you will be prompted to download and build the Cuba library.
+The prompt is skipped when the build is not run from a terminal (e.g. in a script or a batch job),
+or when ``CUBA_DOWNLOAD=yes`` is set in the environment (``CUBA_DOWNLOAD=yes make``).
 It is necessary to have **wget** installed on your system to have the makefile automatically download and build the library.
 In case the download encounters any issues or if you prefer to manually download the library,
 you can obtain the file **Cuba-4.2.2.tar.gz** directly from the Cuba website.

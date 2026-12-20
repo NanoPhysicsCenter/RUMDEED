@@ -88,6 +88,12 @@ contains
         error stop 1
       end if
 
+      if ((x_num < 1) .or. (y_num < 1)) then
+        print '(a, i0, a, i0)', 'RUMDEED: ERROR the checkerboard size in file work must be positive, y_num = ', &
+              & y_num, ', x_num = ', x_num
+        error stop 1
+      end if
+
       ! Length of each section
       x_len = 1.0d0/x_num
       y_len = 1.0d0/y_num
@@ -132,6 +138,12 @@ contains
         error stop 1
       end if
 
+      ! Zero Gaussians is allowed: the work function is then w_theta_base
+      if (num_gauss < 0) then
+        print '(a, i0)', 'RUMDEED: ERROR the number of Gaussians in file work is negative, num_gauss = ', num_gauss
+        error stop 1
+      end if
+
       ! Allocate the storage array's
       allocate(w_gaussians_A(1:num_gauss))
       allocate(w_gaussians_x(1:num_gauss))
@@ -152,6 +164,13 @@ contains
           print *, iomsg
           error stop 1
         end if
+
+        ! w_theta_gaussian divides by the spreads
+        if ((w_gaussians_std_x(i) <= 0.0d0) .or. (w_gaussians_std_y(i) <= 0.0d0)) then
+          print '(a, i0, a, 2es12.4)', 'RUMDEED: ERROR Gaussian ', i, &
+                & ' in file work needs positive std_x and std_y, got ', w_gaussians_std_x(i), w_gaussians_std_y(i)
+          error stop 1
+        end if
       end do
     case (WORK_CIRCLE)
       print '(a)', 'RUMDEED: Using circle work function model'
@@ -168,6 +187,18 @@ contains
         print *, IFAIL
         print *, iomsg
         error stop 1
+      end if
+
+      if (num_vor_sites < 1) then
+        print '(a, i0)', 'RUMDEED: ERROR the number of Voronoi sites in file work must be positive, num_vor_sites = ', &
+              & num_vor_sites
+        error stop 1
+      end if
+
+      ! The site coordinates are scaled to emitter 1 (below). Other emitters
+      ! take the value of the nearest site, which lies on emitter 1.
+      if (nrEmit > 1) then
+        print '(a)', 'RUMDEED: WARNING the Voronoi work function is laid out over emitter 1 only'
       end if
 
       ! Allocate variables
@@ -230,7 +261,12 @@ contains
     integer, intent(in)                          :: emit ! Number of the emitter
     integer, intent(out), optional               :: sec
 
-    ! Call the function set in Read_work_function
+    ! Call the function set in Read_work_function. An emission module that
+    ! forgot to call Read_work_function would otherwise crash on a null pointer.
+    if (.not. associated(ptr_Work_fun)) then
+      print '(a)', 'RUMDEED: ERROR w_theta_xy called before Read_work_function set the work function'
+      error stop 1
+    end if
     w_theta_xy = ptr_Work_fun(pos, emit, sec)
 
     !w_theta_xy = w_theta_triangle(pos, sec)
