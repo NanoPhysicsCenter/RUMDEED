@@ -1,0 +1,7 @@
+&polarso
+  use_polarso = .true.,
+  polarso_dim = 100.0d0, 100.0d0, 200.0d0,
+  polarso_pos = -50.0d0, -50.0d0, 0.0d0,
+  polarso_step = 5.0d0,
+  polarso_padding = 20.0d0,
+/

@@ -70,9 +70,17 @@ jobs:
   intel-tests:
     # ifx is checked separately because it has compiler bugs gfortran does not
     # have (e.g. ATOMIC CAPTURE on a LOGICAL, rejected CRITICAL names).
+    # POLARSO=yes adds the MKL PARDISO Laplace solver (ILP64, 8-byte default
+    # integers). It is tested with ifx, whose -qmkl flag links MKL with a
+    # matching OpenMP runtime.
     runs-on: ubuntu-latest
 
-    name: Intel ifx (OpenMP=yes)
+    strategy:
+      fail-fast: false
+      matrix:
+        polarso: ["no", "yes"]
+
+    name: Intel ifx (OpenMP=yes, POLARSO=${{ matrix.polarso }})
 
     steps:
       - name: Check out repository
@@ -85,14 +93,18 @@ jobs:
           echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
             | sudo tee /etc/apt/sources.list.d/oneAPI.list
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            intel-oneapi-compiler-fortran intel-oneapi-compiler-dpcpp-cpp make wget
+          packages="intel-oneapi-compiler-fortran intel-oneapi-compiler-dpcpp-cpp make wget"
+          if [ "${{ matrix.polarso }}" = "yes" ]; then
+            packages="$packages intel-oneapi-mkl-devel"
+          fi
+          sudo apt-get install -y --no-install-recommends $packages
           # Make the compilers and their runtime libraries visible to later steps.
           source /opt/intel/oneapi/setvars.sh
           echo "PATH=$PATH" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
           echo "LIBRARY_PATH=$LIBRARY_PATH" >> "$GITHUB_ENV"
           echo "CPATH=$CPATH" >> "$GITHUB_ENV"
+          if [ -n "${MKLROOT:-}" ]; then echo "MKLROOT=$MKLROOT" >> "$GITHUB_ENV"; fi
           ifx --version
 
       - name: Download Cuba library
@@ -103,7 +115,7 @@ jobs:
       - name: Build RUMDEED in testing mode
         run: |
           cd build
-          make all CC=icx FC=ifx TESTING_MODE=1 OPENMP=yes
+          make all CC=icx FC=ifx TESTING_MODE=1 OPENMP=yes POLARSO=${{ matrix.polarso }}
 
       - name: Run unit and integration tests
         # Run with 1 and 4 threads and with OMP_DYNAMIC, as CLAUDE.md asks for
@@ -122,6 +134,13 @@ jobs:
 
       - name: Run input checks
         run: tests/input_checks.sh build/RUMDEED.out
+
+      - name: Run POLARSO solver check
+        # A 20-step photo-emission run with the solver switched on: it must
+        # finish, solve in every step, and never fall back to the iterative
+        # solver.
+        if: matrix.polarso == 'yes'
+        run: OMP_NUM_THREADS=4 tests/polarso_check.sh build/RUMDEED.out
 
   nvidia-tests:
     # nvfortran has its own compiler bugs (see the c_funloc workaround in
