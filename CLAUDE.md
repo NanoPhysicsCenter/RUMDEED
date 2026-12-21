@@ -37,7 +37,7 @@ cd /tmp/rt && OMP_NUM_THREADS=4 ./RUMDEED.out    # ends with "Test summary: N pa
 
 - `tests/input_checks.sh build/RUMDEED.out` checks exit statuses: bad input (zero gap, zero time step, unknown mode, …) must exit 1, and a short planar run with disabled planes must exit 0. Add a case there for every new input validation.
 - `make test` runs `tests/compilers.py`, which does clean GNU serial and GNU OpenMP builds and runs the suite and the input checks with each (slow: two full rebuilds).
-- CI (`.github/workflows/tests.yml`) does the same steps with gfortran for `OPENMP=no` and `yes`, and with ifx (OpenMP, run at 1 and 4 threads and with `OMP_DYNAMIC`), which has compiler bugs gfortran does not.
+- CI (`.github/workflows/tests.yml`) does the same steps with gfortran for `OPENMP=no` and `yes`, with ifx (OpenMP, run at 1 and 4 threads and with `OMP_DYNAMIC`), and with nvfortran (`OPENMP=yes`, and `ACC=multicore OPENMP=no` for the OpenACC kernels on the CPU). ifx and nvfortran have compiler bugs gfortran does not. GPU offload (`ACC=gpu`) is not tested in CI.
 - There is no per-test selection: to run one test, comment out the other `call Test_...` lines in `Run_Tests` temporarily. New tests are subroutines in `mod_tests.F90` using `Assert_True` / `Assert_Close` / `Assert_Close_Vec`, called from `Run_Tests`.
 - Thread-sensitive code should also be checked with `OMP_NUM_THREADS=1`, a larger count, and `OMP_DYNAMIC=true`.
 
