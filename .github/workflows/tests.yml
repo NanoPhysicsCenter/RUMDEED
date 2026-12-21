@@ -57,3 +57,59 @@ jobs:
         # with a non-zero exit status, and a short planar run with disabled
         # planes must finish with exit status 0.
         run: tests/input_checks.sh build/RUMDEED.out
+
+  intel-tests:
+    # ifx is checked separately because it has compiler bugs gfortran does not
+    # have (e.g. ATOMIC CAPTURE on a LOGICAL, rejected CRITICAL names).
+    runs-on: ubuntu-latest
+
+    name: Intel ifx (OpenMP=yes)
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Intel oneAPI compilers
+        run: |
+          wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
+            | gpg --dearmor | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
+            | sudo tee /etc/apt/sources.list.d/oneAPI.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            intel-oneapi-compiler-fortran intel-oneapi-compiler-dpcpp-cpp make wget
+          # Make the compilers and their runtime libraries visible to later steps.
+          source /opt/intel/oneapi/setvars.sh
+          echo "PATH=$PATH" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$LIBRARY_PATH" >> "$GITHUB_ENV"
+          echo "CPATH=$CPATH" >> "$GITHUB_ENV"
+          ifx --version
+
+      - name: Download Cuba library
+        run: |
+          wget -q https://feynarts.de/cuba/Cuba-4.2.2.tar.gz -O cuba/Cuba-4.2.2.tar.gz
+          cd cuba && md5sum -c md5hash.md5
+
+      - name: Build RUMDEED in testing mode
+        run: |
+          cd build
+          make all CC=icx FC=ifx TESTING_MODE=1 OPENMP=yes
+
+      - name: Run unit and integration tests
+        # Run with 1 and 4 threads and with OMP_DYNAMIC, as CLAUDE.md asks for
+        # thread-sensitive code.
+        run: |
+          for cfg in "1 false" "4 false" "8 true"; do
+            set -- $cfg
+            echo "::group::OMP_NUM_THREADS=$1 OMP_DYNAMIC=$2"
+            rundir=tests/run_ci_$1_$2
+            rm -rf "$rundir"
+            mkdir -p "$rundir/pos" "$rundir/accel"
+            cp tests/input tests/work build/RUMDEED.out "$rundir/"
+            (cd "$rundir" && OMP_NUM_THREADS=$1 OMP_DYNAMIC=$2 ./RUMDEED.out)
+            echo "::endgroup::"
+          done
+
+      - name: Run input checks
+        run: tests/input_checks.sh build/RUMDEED.out
