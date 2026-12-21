@@ -23,11 +23,16 @@ trap 'rm -rf "$work_root"' EXIT
 failed=0
 
 # run_case <name> <expected exit status> <sed script for tests/input, or "-" for no input file>
+#          [sed script for tests/work]
 run_case() {
-  local name=$1 expected=$2 script=$3
+  local name=$1 expected=$2 script=$3 work_script=${4:-}
   local dir="$work_root/$name"
   mkdir -p "$dir/pos" "$dir/accel"
-  cp "$tests_dir/work" "$dir/work"
+  if [ -n "$work_script" ]; then
+    sed -e "$work_script" "$tests_dir/work" > "$dir/work"
+  else
+    cp "$tests_dir/work" "$dir/work"
+  fi
   if [ "$script" != "-" ]; then
     sed -e "$script" "$tests_dir/input" > "$dir/input"
   fi
@@ -53,6 +58,9 @@ run_case negative-emitter   1 "$short_run; s/EMITTERS_DIM(1:3, 1) = 100.0d0/EMIT
 run_case thermionic-mode-4  1 "s/EMISSION_MODE = 0/EMISSION_MODE = 4/"
 run_case unknown-mode       1 "s/EMISSION_MODE = 0/EMISSION_MODE = 77/"
 run_case unknown-keyword    1 "$short_run; s|^/|  NOT_A_KEYWORD = 1,\n/|"
+# tests/work is a 1x1 checkerboard: line 1 the type, line 2 the size, line 3 the value
+run_case work-zero-value    1 "$short_run" '3s/.*/0.0/'
+run_case work-zero-size     1 "$short_run" '2s/.*/0 1/'
 run_case disabled-planes    0 "$short_run; s|^/|  PLANES_N = 3,\n  PLANES_Z(1:3) = -1.0d0, 500.0d0, -1.0d0,\n/|"
 
 if [ "$failed" -ne 0 ]; then

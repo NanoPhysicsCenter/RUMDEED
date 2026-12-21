@@ -291,9 +291,7 @@ subroutine Do_Field_Emission_Tip(step)
 
   !print *, 'Number of electrons = ', N_round, N_sup
   !pause
-  !!$OMP END SINGLE
 
-  !!$OMP DO PRIVATE(i, s, ndim, par_pos, xi, phi, surf_norm) REDUCTION(nrElecEmit)
   do i = 1, N_round
     !print *, 'i = ', i
     do s = 1, MAX_EMISSION_TRY
@@ -311,17 +309,13 @@ subroutine Do_Field_Emission_Tip(step)
 
         !call Add_particle(par_pos, step)
         par_vel = 0.0d0
-        !!$OMP CRITICAL
         call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1)
         nrElecEmit = nrElecEmit + 1
 
-        !!$OMP END CRITICAL
         exit
       end if
     end do
   end do
-  !!$OMP END DO
-  !!$OMP END PARALLEL
 
   !print *, 'Loop done'
 
@@ -426,7 +420,6 @@ end subroutine Do_Photo_Emission_Tip
     integer                          :: nr_phi, nr_xi, ndim
     double precision                 :: xi_1, phi_1, xi_2, phi_2, xi_c, phi_c
 
-    !!$OMP SINGLE
 
     nr_phi = 100
     nr_xi = nr_phi
@@ -513,24 +506,18 @@ end subroutine Do_Photo_Emission_Tip
         !par_pos(3) = par_pos(3) + 1.0d0*length
         surf_norm = surface_normal(par_pos)
         par_pos = par_pos + surf_norm*length_scale
-        !!$OMP CRITICAL
           par_vel = 0.0d0
           call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1)
           !nrElec = nrElec + 1
           nrElecEmit = nrElecEmit + 1
-        !!$OMP END CRITICAL
       end if
     end do
-    !!$OMP END DO
 
-    !!$OMP MASTER
     deallocate(rnd)
 
     posInit = posInit + nrElecEmit
     nrEmitted = nrEmitted + nrElecEmit
-    !!$OMP END MASTER
 
-    !!!$OMP END PARALLEL
   end subroutine Do_Field_Emission_Tip_OLDCODE
 
   subroutine Do_Simple_Field_Emission_tip(step)
@@ -567,10 +554,7 @@ end subroutine Do_Photo_Emission_Tip
 
     !print *, 'len_xi = '
 
-    !!$OMP PARALLEL DEFAULT(SHARED)
 
-    !!$OMP DO PRIVATE(i, j, xi_1, phi_1, xi_2, phi_2)&
-    !!$OMP& PRIVATE(xi_c, phi_c, par_pos, par_elec, F, A_f) REDUCTION(+:n_add)
     do i = 0, (nr_xi-1)
       xi_start = 1.0 + i*len_xi/nr_xi
       xi_end = 1.0 + (i+1)*len_xi/nr_xi
@@ -597,23 +581,18 @@ end subroutine Do_Photo_Emission_Tip
 
       end do
     end do
-    !!$OMP END DO
 
-    !!OMP SINGLE
     n_addi = nint(n_add)
     !print *, 'Number of electrons = ', n_addi, n_add
     !print *, 'Area = ', A_tot
     !pause
-    !!$OMP END SINGLE
 
-    !!$OMP DO PRIVATE(i, s, ndim, par_pos, xi_c, phi_c, surf_norm)
     do i = 1, n_addi
       do s = 1, MAX_EMISSION_TRY
         ndim = 30
         par_pos = Metro_algo_tip(ndim, xi_c, phi_c)
 
         if (ndim > 0) then
-          !!$OMP CRITICAL
 
           surf_norm = surface_normal(par_pos)
           par_pos = par_pos + surf_norm*length_scale
@@ -623,13 +602,10 @@ end subroutine Do_Photo_Emission_Tip
           call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1)
           nrElecEmit = nrElecEmit + 1
 
-          !!$OMP END CRITICAL
           exit
         end if
       end do
     end do
-    !!$OMP END DO
-    !!$OMP END PARALLEL
 
     posInit = posInit + nrElecEmit
     nrEmitted = nrEmitted + nrElecEmit
@@ -1664,7 +1640,11 @@ end subroutine Do_Photo_Emission_Tip
       if (l > 1.0d0) then
         l = 1.0d0
       end if
-      v_y = 1.0d0 - l + 1.0d0/6.0d0 * l * log(l)
+      if (l > 0.0d0) then
+        v_y = 1.0d0 - l + 1.0d0/6.0d0 * l * log(l)
+      else
+        v_y = 1.0d0 ! F >= 0 gives l <= 0: use the l -> 0 limit, log(l) would be NaN
+      end if
     else
       v_y = 1.0d0
     end if
@@ -1689,7 +1669,11 @@ end subroutine Do_Photo_Emission_Tip
         l = 1.0d0
       end if
 
-      t_y = 1.0d0 + l*(1.0d0/9.0d0 - 1.0d0/18.0d0*log(l))
+      if (l > 0.0d0) then
+        t_y = 1.0d0 + l*(1.0d0/9.0d0 - 1.0d0/18.0d0*log(l))
+      else
+        t_y = 1.0d0 ! F >= 0 gives l <= 0: use the l -> 0 limit, log(l) would be NaN
+      end if
     else
       t_y = 1.0d0
     end if

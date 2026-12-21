@@ -24,7 +24,6 @@ make NATIVE=no                         # no -march=native/-xHost: binary portabl
 - `make clean` (in `build/`) also deletes `libcuba.a`, which then gets rebuilt. To force a recompile of RUMDEED only, delete `build/*.o *.mod RUMDEED.out` instead.
 - Module dependencies in `build/makefile` are **hand-written** per object. A new `use` of a module, or a new source file, needs its rule updated there (a missing dependency gives stale objects silently).
 - `.F90` files are preprocessed (`#ifdef _OPENMP`, `_TESTING_MODE_`, `_POLARSO_`, `_GIT_VERSION_`; `_TESTING_MODE_` is passed to every `.F90` compile, `_GIT_VERSION_` only to `main.F90`); lowercase `.f90` files are **not** (FFLAGS has no `-cpp`). Only `!$`/`!$OMP` sentinels work in `.f90`.
-- `src/mod_collisions copy.F90` and `src/mod_verlet copy.F90` are stale copies that are not built.
 
 ## Tests
 
@@ -51,7 +50,7 @@ fortitude check src/mod_foo.F90 src/mod_bar.F90   # or: fortitude check src
 fortitude check --fix src/mod_foo.F90             # safe auto-fixes (formatting, quotes, keyword case)
 ```
 
-- `fortitude.toml` encodes the project style: lowercase keywords, single-quoted strings, 132-column lines, `==` rather than `.eq.`. It deliberately allows `(/ ... /)` array literals, `kind=8` and bare `use` statements, so don't "modernise" those. It excludes `src/kdtree2/` and the stale `* copy.F90` files.
+- `fortitude.toml` encodes the project style: lowercase keywords, single-quoted strings, 132-column lines, `==` rather than `.eq.`. It deliberately allows `(/ ... /)` array literals, `kind=8` and bare `use` statements, so don't "modernise" those. It excludes the third-party `src/kdtree2/`.
 - `src/` still has older violations that can't be auto-fixed (unchecked `stat`, missing `external` in `implicit none`, `select case` without `case default`). Don't add new ones, and don't rewrite unrelated code just to clear old ones.
 - `--fix` changes `#include "x.inc"` to single quotes, which cpp rejects. Put `! allow(bad-quote-string)` on the line before every `#include` (as in `mod_verlet.F90`), and check that `#` lines are unchanged after a fix.
 - Suppress a single finding with an `! allow(<rule-name>)` comment, not by editing `fortitude.toml`. Change the config only for a project-wide style decision.
@@ -82,7 +81,7 @@ Emission modes → modules: 1 `mod_photo_emission`, 2 `mod_field_emission` (lega
 
 **Units**: internal quantities are SI; `length_scale` (1 nm) and `time_scale` (1 ps) are only for I/O scaling. Coulomb kernels use Plummer softening `r = sqrt(|d|² + coulomb_softening²)` with the compile-time `coulomb_softening` (0.01 nm) in `mod_global`. Don't reuse `length_scale` as a physical length.
 
-**OpenMP conventions**: hot loops use `!$OMP PARALLEL DO DEFAULT(NONE)` with explicit sharing; shared counters are updated with `!$OMP ATOMIC UPDATE`; `Mark_Particles_Remove` is safe to call from a parallel loop only because each index writes its own slots.
+**OpenMP conventions**: hot loops use `!$OMP PARALLEL DO DEFAULT(NONE)` with explicit sharing; shared counters are updated with `!$OMP ATOMIC UPDATE`; `Mark_Particles_Remove` is safe to call from a parallel loop only because each index writes its own slots. `random_number` is called inside parallel loops (emission, collisions, `Place_Atoms_Cylinder`); gfortran, ifx and nvfortran give each thread its own stream, so it needs no critical section. A hand-written RNG would need per-thread state.
 
 ## Other directories
 

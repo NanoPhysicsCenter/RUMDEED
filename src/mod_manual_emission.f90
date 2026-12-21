@@ -4,6 +4,11 @@
 ! 23.10.20                                  !
 ! Manual placement of electrons for testing !
 !-------------------------------------------!
+! A debug stub (EMISSION_MODE = 999): every time step Do_Manual_Emission adds
+! one electron at a position fixed in the code below. Manual_Num_per > 0 adds
+! periodic copies of it in a (2N+1)x(2N+1) grid shifted by the box size. Edit
+! Do_Manual_Emission for a different placement; the commented-out block there
+! sketches reading positions from a file (manual_pos.bin).
 
 module mod_manual_emission
     use mod_global
@@ -138,7 +143,7 @@ module mod_manual_emission
     ! (x, y, z, emit_step, ud_file); re-add their declarations if it is enabled.
 
     IFAIL = 0
-    Manual_Num_per = 0
+    Manual_Num_per = 0 ! Number of periodic copies in each direction (0 = only the electron itself)
 
     nrElecEmitAll = 0
     nrEmitted_emitters = 0

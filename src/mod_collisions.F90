@@ -6,7 +6,7 @@
 !-------------------------------------------!
 ! Notes from Claude to check:
 ! Physics observations I did not change (model choices, not bugs)
-! Continuous mode uses P = d/λ rather than 1−exp(−d/λ) — fine while d ≪ λ, which holds at your time steps.
+! Continuous mode uses the collision probability P = 1−exp(−d/λ) per time step (was d/λ, equal for d ≪ λ).
 ! Non-ionizing collisions have no effect on the electron in continuous mode (no scattering, no energy loss) — they're only counted.
 ! Ion lifetime is only enforced inside the recombination routines, so in modes 1/3 ions never expire (they only leave via electrodes), and in mode 4 an expired ion does not return an atom, so the gas slowly depletes. If either is unintended, it's a small change — say the word.
 ! The angular sampling (cube proposal × folded-normal acceptance) effectively distributes polar angles as sinθ·f(θ), which is the right thing if the folded normal represents the per-solid-angle DDCS from the Nogueira et al. reference — I believe that's the intent.
@@ -500,8 +500,10 @@ subroutine Do_Continuous_Ionization_ots_old(step, nrIonizations, nrCollisions)
 
             mean_path = 1.0d0/(n_d*cross_tot)
 
-            ! Calculate the ratio between the distance travled and the mean free path
-            alpha = elec_cur_path/mean_path
+            ! Probability of at least one collision over the path travelled this step
+            ! (Poisson): 1 - exp(-d/lambda). The first-order form d/lambda used before
+            ! agrees for d << lambda but exceeds 1 when d > lambda.
+            alpha = 1.0d0 - exp(-elec_cur_path/mean_path)
 
             ! Check if we do a collision or not
             call random_number(rnd)
@@ -640,8 +642,10 @@ subroutine Do_Continuous_Ionization_ots(step,nrCollisions,nrIonizations)
 
         mean_path = 1.0d0/(n_d*cross_tot)
 
-        ! Calculate the ratio between the distance travled and the mean free path
-        alpha = elec_cur_path/mean_path
+        ! Probability of at least one collision over the path travelled this step
+        ! (Poisson): 1 - exp(-d/lambda). The first-order form d/lambda used before
+        ! agrees for d << lambda but exceeds 1 when d > lambda.
+        alpha = 1.0d0 - exp(-elec_cur_path/mean_path)
 
         ! Check if we do a collision or not
         call random_number(rnd)
@@ -787,8 +791,10 @@ subroutine Do_Continuous_Ionization_tts(step,nrCollisions,nrIonizations)
 
         mean_path = 1.0d0/(n_d*cross_tot)
 
-        ! Calculate the ratio between the distance travled and the mean free path
-        alpha = elec_cur_path/mean_path
+        ! Probability of at least one collision over the path travelled this step
+        ! (Poisson): 1 - exp(-d/lambda). The first-order form d/lambda used before
+        ! agrees for d << lambda but exceeds 1 when d > lambda.
+        alpha = 1.0d0 - exp(-elec_cur_path/mean_path)
 
         ! Check if we do a collision or not
         call random_number(rnd)
@@ -1003,7 +1009,7 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
           ! overwrite each other's scattered velocity. The data file is
           ! written here as well, so records cannot interleave.
           ionized = .false.
-          !$OMP CRITICAL(IONIZATION)
+          !$OMP CRITICAL(IONIZATION_EVENT)
           elec_energy = particles_cur_energy(j)
           if ((particles_mask(i) .eqv. .true.) .and. (particles_mask(j) .eqv. .true.) &
             & .and. (elec_energy >= N_bind)) then
@@ -1070,7 +1076,7 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
             particles_emitter(j) = ion_emitter
             ionized = .true.
           end if
-          !$OMP END CRITICAL(IONIZATION)
+          !$OMP END CRITICAL(IONIZATION_EVENT)
 
           if (ionized .eqv. .true.) then
             nrIonizations = nrIonizations + 1
@@ -1207,7 +1213,7 @@ subroutine Do_Discrete_Ionization_tts(step,nrIonizations)
           ! Claim the electron and carry out the whole event under one lock
           ! (see the one-time-step version for the race this prevents).
           ionized = .false.
-          !$OMP CRITICAL(IONIZATION)
+          !$OMP CRITICAL(IONIZATION_EVENT)
           elec_energy = particles_cur_energy(j)
           if ((particles_mask(i) .eqv. .true.) .and. (particles_mask(j) .eqv. .true.) &
             & .and. (elec_energy >= N_bind)) then
@@ -1274,7 +1280,7 @@ subroutine Do_Discrete_Ionization_tts(step,nrIonizations)
             particles_emitter(j) = ion_emitter
             ionized = .true.
           end if
-          !$OMP END CRITICAL(IONIZATION)
+          !$OMP END CRITICAL(IONIZATION_EVENT)
 
           if (ionized .eqv. .true.) then
             nrIonizations = nrIonizations + 1

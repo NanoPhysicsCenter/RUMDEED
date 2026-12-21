@@ -1630,6 +1630,11 @@ contains
     call Add_Particle(R, par_vel, species_elec, 1, 1, -1)
     R = (/   5.0d0, 25.0d0, 40.0d0 /) * length_scale
     call Add_Particle(R, par_vel, species_ion, 1, 1, -1)
+    ! A neutral atom next to point 3. Calc_Field_at skips atoms by species, the
+    ! OpenACC batch kernel sums over every particle and relies on the atom's
+    ! zero charge; both must give the same field.
+    R = (/ -19.0d0, 29.0d0, 79.0d0 /) * length_scale
+    call Add_Particle(R, par_vel, species_atom, 1, 1, -1)
 
     call Calc_Field_at_Batch(4, field_pos, field_batch)
     do k = 1, 4
@@ -1742,7 +1747,7 @@ contains
     double precision, dimension(1:3) :: pos
     double precision                 :: F
     integer(kind=8)                  :: nr_clamp_before
-    logical                          :: printed_before
+    integer                          :: printed_before
 
     print *, 'Starting Fowler-Nordheim function test'
 
@@ -1786,9 +1791,9 @@ contains
     ! not show up in the end-of-run clamp report.
     nr_clamp_before = nrFN_l_clamped
     printed_before = fn_l_clamp_printed
-    fn_l_clamp_printed = .false.
+    fn_l_clamp_printed = 0
     call Assert_Close(t_y(F, pos, 1), 10.0d0/9.0d0, 'FN: t_y clamps to 10/9 above the barrier maximum')
-    call Assert_True(fn_l_clamp_printed, 'FN: the first l > 1 clamp is printed')
+    call Assert_True((fn_l_clamp_printed == 1), 'FN: the first l > 1 clamp is printed')
     call Assert_True((.not. FN_l_Clamp_First()), 'FN: later l > 1 clamps are not printed')
     call Assert_True((nrFN_l_clamped == nr_clamp_before + 2), 'FN: every l > 1 clamp is counted')
     nrFN_l_clamped = nr_clamp_before

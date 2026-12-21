@@ -23,23 +23,7 @@ program RUMDEED
   use mod_pair
   use mod_tests
   use mod_manual_emission
-#if defined(__INTEL_COMPILER)
-  use IFPORT ! Needed for getpid()
-#endif
   implicit none
-#if defined(__PGI)
-  interface
-    integer function getpid()
-    end function getpid
-  end interface
-#endif
-! AMD AOCC compiler macro is defined in the Makefile.
-#if defined(_AOCC_)
-  interface
-    integer function getpid()
-    end function getpid
-  end interface
-#endif
 
 
   integer                 :: i
@@ -784,13 +768,6 @@ contains
       error stop 1
     end if
 
-    open(newunit=ud_density_ion, iostat=IFAIL, file='out/density_ion.bin', &
-    status='REPLACE', action='WRITE', access='STREAM')
-    if (IFAIL /= 0) then
-      print *, 'RUMDEED: Failed to open file density_ion.bin. ABORTING'
-      error stop 1
-    end if
-
     open(newunit=ud_density_emit_ion, iostat=IFAIL, file='out/density_emit_ion.bin', &
     status='REPLACE', action='WRITE', access='STREAM')
     if (IFAIL /= 0) then
@@ -857,7 +834,16 @@ contains
   ! Taken from
   ! https://gcc.gnu.org/onlinedocs/gcc-4.7.4/gfortran/RANDOM_005fSEED.html
   subroutine init_random_seed()
+    use, intrinsic :: iso_c_binding, only: c_int
     implicit none
+    ! POSIX getpid() through C interoperability. This works with every
+    ! compiler, unlike the GNU getpid() extension (which needed IFPORT for
+    ! Intel and explicit interfaces for nvfortran/PGI and AOCC).
+    interface
+      integer(c_int) function c_getpid() bind(C, name='getpid')
+        import :: c_int
+      end function c_getpid
+    end interface
     !integer, allocatable :: my_seed(:)
     integer :: i, n, un, istat, dt(8), pid, t(2), s
     integer(8) :: count, tms
@@ -888,7 +874,7 @@ contains
           t = transfer(tms, t)
        end if
        s = ieor(t(1), t(2))
-       pid = getpid() + 1099313 ! Add a prime
+       pid = int(c_getpid()) + 1099313 ! Add a prime
        s = ieor(s, pid)
        if (n >= 3) then
           my_seed(1) = t(1) + 36343
@@ -915,7 +901,6 @@ contains
   !   flush(ud_debug)
 
   !   flush(ud_density_emit)
-  !   flush(ud_density_ion)
 
   !   flush(ud_density_absorb_top)
   !   flush(ud_density_absorb_bot)
@@ -1076,10 +1061,10 @@ contains
     close(unit=ud_coll,status='keep')
     close(unit=ud_integrand, status='keep')
     close(unit=ud_gauss, status='keep')
+    close(unit=ud_mh, status='keep')
     close(unit=ud_debug, status='keep')
 
     close(unit=ud_density_emit, status='keep')
-    close(unit=ud_density_ion, status='keep')
     close(unit=ud_density_emit_ion, status='keep')
     close(unit=ud_density_emit_elec, status='keep')
     close(unit=ud_density_emit_atom, status='keep')
@@ -1130,6 +1115,7 @@ contains
 
     deallocate(emitters_pos)
     deallocate(emitters_dim)
+    deallocate(emitters_ring)
     deallocate(emitters_type)
     deallocate(emitters_delay)
     deallocate(nrElec_remove_top_emit)

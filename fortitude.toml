@@ -18,7 +18,7 @@ ignore = [
 ]
 line-length = 132
 target-std = "f2023"
-extend-exclude = ["src/kdtree2", "src/* copy.F90"]
+extend-exclude = ["src/kdtree2"]
 
 [check.per-file-ignores]
 "src/mod_polynomialroots.F90" = ["S103", "S233"]  # third-party code, uppercase style

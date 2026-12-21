@@ -1959,7 +1959,11 @@ subroutine Do_Surface_Integration(N_sup)
       if (l > 1.0d0) then
         l = 1.0d0
       end if
-      v_y = 1.0d0 - l + 1.0d0/6.0d0 * l * log(l)
+      if (l > 0.0d0) then
+        v_y = 1.0d0 - l + 1.0d0/6.0d0 * l * log(l)
+      else
+        v_y = 1.0d0 ! F >= 0 gives l <= 0: use the l -> 0 limit, log(l) would be NaN
+      end if
     else
       v_y = 1.0d0
     end if
@@ -1985,7 +1989,11 @@ subroutine Do_Surface_Integration(N_sup)
         l = 1.0d0
       end if
 
-      t_y = 1.0d0 + l*(1.0d0/9.0d0 - 1.0d0/18.0d0*log(l))
+      if (l > 0.0d0) then
+        t_y = 1.0d0 + l*(1.0d0/9.0d0 - 1.0d0/18.0d0*log(l))
+      else
+        t_y = 1.0d0 ! F >= 0 gives l <= 0: use the l -> 0 limit, log(l) would be NaN
+      end if
     else
       t_y = 1.0d0
     end if

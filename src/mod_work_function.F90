@@ -111,6 +111,13 @@ contains
           error stop 1
         end if
       end do
+
+      ! The emission formulas take sqrt and log of the work function
+      if (any(w_theta_arr <= 0.0d0)) then
+        print '(a, es12.4)', 'RUMDEED: ERROR the checkerboard work function in file work must be positive, min = ', &
+              & minval(w_theta_arr)
+        error stop 1
+      end if
     case (WORK_GAUSS)
       ! Gaussian work function
       print '(a)', 'RUMDEED: Using Gaussian work function model'
@@ -126,6 +133,10 @@ contains
         print '(a)', 'RUMDEED: Failed to read base work function from file work. ABORTING'
         print *, IFAIL
         print *, iomsg
+        error stop 1
+      end if
+      if (w_theta_base <= 0.0d0) then
+        print '(a, es12.4)', 'RUMDEED: ERROR the base work function in file work must be positive, got ', w_theta_base
         error stop 1
       end if
 
@@ -214,6 +225,11 @@ contains
           print '(a)', 'RUMDEED: Failed to read voronoi site from file work. ABORTING'
           print *, IFAIL
           print *, iomsg
+          error stop 1
+        end if
+        if (vor_w_theta(i) <= 0.0d0) then
+          print '(a, i0, a, es12.4)', 'RUMDEED: ERROR Voronoi site ', i, ' in file work has a non-positive work function ', &
+                & vor_w_theta(i)
           error stop 1
         end if
 

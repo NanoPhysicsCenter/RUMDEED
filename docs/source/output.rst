@@ -328,7 +328,7 @@ Text files ending in .dt have data organized as columns. Files ending in .bin ar
 
 | **density_emit_elec.bin**, **density_emit_ion.bin** and **density_emit_atom.bin**
 | These files contain the positions where particles were added to the system, split by species: electrons in density_emit_elec.bin, ions in density_emit_ion.bin and neutral atoms in density_emit_atom.bin. The files are written in binary format and the record below is repeated for each particle.
-| Note that the files density_emit.bin and density_ion.bin are still created but are no longer written to; the data now goes to the per-species files described here.
+| All emitted particles, of every species, are also written to density_emit.bin. Its records hold x, y, z (double, in units of length_scale) followed by the emitter number, section, particle ID and species (integers; species 1 = electron, 2 = ion, 3 = atom).
 | An example of how to read this kind of data is shown in the Python Jupyter notebooks found in the examples folder.
 
 .. list-table:: density_emit_elec.bin, density_emit_ion.bin, density_emit_atom.bin
@@ -506,8 +506,8 @@ Text files ending in .dt have data organized as columns. Files ending in .bin ar
 
 ----------
 
-| **density_emit.bin**, **density_ion.bin**, **mh.bin**, **laplace_average_field.dt** and **laplace_grid.dt**
-| These files are created in the out folder but the current version of the code does not write any data to them.
+| **mh.bin**, **laplace_average_field.dt** and **laplace_grid.dt**
+| These files are created in the out folder but the current version of the code does not write any data to them. mh.bin is kept for debugging output of the Metropolis-Hastings chains in the cylindrical tip and torus modules (the write statements are commented out there).
 
 ----------
 

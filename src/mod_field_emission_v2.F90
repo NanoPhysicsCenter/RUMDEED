@@ -523,7 +523,11 @@ contains
       if (l > 1.0d0) then
         l = 1.0d0
       end if
-      v_y = 1.0d0 - l + 1.0d0/6.0d0 * l * log(l)
+      if (l > 0.0d0) then
+        v_y = 1.0d0 - l + 1.0d0/6.0d0 * l * log(l)
+      else
+        v_y = 1.0d0 ! F >= 0 gives l <= 0: use the l -> 0 limit, log(l) would be NaN
+      end if
     else
       v_y = 1.0d0
     end if
@@ -549,7 +553,11 @@ contains
         l = 1.0d0
       end if
 
-      t_y = 1.0d0 + l*(1.0d0/9.0d0 - 1.0d0/18.0d0*log(l))
+      if (l > 0.0d0) then
+        t_y = 1.0d0 + l*(1.0d0/9.0d0 - 1.0d0/18.0d0*log(l))
+      else
+        t_y = 1.0d0 ! F >= 0 gives l <= 0: use the l -> 0 limit, log(l) would be NaN
+      end if
     else
       t_y = 1.0d0
     end if
@@ -594,6 +602,12 @@ end function Escape_Prob_log
     double precision, dimension(1:3), intent(in) :: pos
     integer, intent(in)                          :: emit
 
+    if (F >= 0.0d0) then
+      ! No emission for a field pointing the wrong way: log(0) = -infinity,
+      ! so a Metropolis-Hastings proposal there is always rejected.
+      Elec_Supply_log = -huge(1.0d0)
+      return
+    end if
     Elec_Supply_log = 2.0d0*log(-1.0d0*F) - 2.0d0*log(t_y(F, pos, emit)) - log(w_theta_xy(pos, emit))
   end function Elec_Supply_log
 

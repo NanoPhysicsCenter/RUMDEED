@@ -1974,6 +1974,8 @@ contains
           y_2 = particles_cur_pos(2, j)
           z_2 = particles_cur_pos(3, j)
 
+          ! Unlike Calc_Field_at this sums over every particle, atoms included:
+          ! an atom has zero charge, so its terms vanish (Test_Planar_Batch_Field).
           pre_fac_c = particles_charge(j) * div_fac_c ! q_2 / (4*pi*epsilon)
 
           ! Field from the particle itself (Coulomb)
@@ -2066,6 +2068,8 @@ contains
           y_2 = particles_cur_pos(2, j)
           z_2 = particles_cur_pos(3, j)
 
+          ! Unlike Calc_Field_at this sums over every particle, atoms included:
+          ! an atom has zero charge, so its terms vanish (Test_Planar_Batch_Field).
           pre_fac_c = particles_charge(j) * div_fac_c ! q_2 / (4*pi*epsilon)
 
           ! Field from the particle itself (Coulomb)

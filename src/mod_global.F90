@@ -287,7 +287,10 @@ module mod_global
   integer(kind=8) :: nrSection_clamped    ! Section index clamped to 1:MAX_SECTIONS by Add_Particle
   integer(kind=8) :: nrEmit_index_invalid ! Emitter index outside 1:MAX_EMITTERS in Mark_Particles_Remove
   integer(kind=8) :: nrFN_l_clamped       ! Fowler-Nordheim l > 1 clamped to 1 in t_y/v_y
-  logical          :: fn_l_clamp_printed = .false. ! The first l > 1 clamp error was already printed live (the t_y/v_y clamp sites in the emission modules)
+  ! 1 once the first l > 1 clamp error was printed live (the t_y/v_y clamp sites in the emission
+  ! modules), else 0. An integer, not a logical: ifx 2026.1 miscompiles ATOMIC CAPTURE on a
+  ! LOGICAL (the captured value is wrong even on one thread).
+  integer          :: fn_l_clamp_printed = 0
   integer(kind=8) :: nrWork_emit_type_unknown ! Work function asked for an unknown emitter type
 
   integer, dimension(:), allocatable :: nrElec_remove_top_emit
@@ -429,7 +432,6 @@ module mod_global
 
   ! Emission density (binary files)
   integer :: ud_density_emit
-  integer :: ud_density_ion
   integer :: ud_density_emit_elec
   integer :: ud_density_emit_ion
   integer :: ud_density_emit_atom
@@ -562,17 +564,17 @@ contains
   ! caller prints that one live; main.F90 reports the total at the end.
   ! The atomic capture lets exactly one thread see the flag as .false.
   logical function FN_l_Clamp_First()
-    logical :: was_printed
+    integer :: was_printed
 
     !$OMP ATOMIC UPDATE
     nrFN_l_clamped = nrFN_l_clamped + 1
 
     !$OMP ATOMIC CAPTURE
     was_printed = fn_l_clamp_printed
-    fn_l_clamp_printed = .true.
+    fn_l_clamp_printed = 1
     !$OMP END ATOMIC
 
-    FN_l_Clamp_First = .not. was_printed
+    FN_l_Clamp_First = (was_printed == 0)
   end function FN_l_Clamp_First
 
   ! Flush all files to disk
@@ -594,7 +596,6 @@ contains
    flush(ud_ramo_sec)
 
    flush(ud_density_emit)
-   flush(ud_density_ion)
 
    flush(ud_density_absorb_top)
    flush(ud_density_absorb_bot)

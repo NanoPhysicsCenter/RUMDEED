@@ -49,7 +49,9 @@ EMISSION_MODE
 
     12: Field emission from a torus.
 
-    999: Manual placement of electrons for testing and debugging (see **mod_manual_emission.f90**).
+    999: Manual placement of electrons for testing and debugging (see **mod_manual_emission.f90**). This is a debug stub,
+    not a general file-driven mode: every time step it adds one electron at a position fixed in the source code.
+    Edit **Do_Manual_Emission** to change what is placed.
 NREMIT
     Number of emitters in the system. Should be an integer larger than zero. Note that not all emission modes support multiple emitters.
     The code is compiled with room for a single emitter (**MAX_EMITTERS** in mod_global.F90); to use more than one emitter that
