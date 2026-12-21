@@ -11,9 +11,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        openmp: [no, yes]
+        openmp: ["no", "yes"]
+        native: ["yes"]
+        include:
+          # NATIVE=no drops -march=native, for binaries that run on other CPUs.
+          - openmp: "yes"
+            native: "no"
 
-    name: GNU (OpenMP=${{ matrix.openmp }})
+    name: GNU (OpenMP=${{ matrix.openmp }}, NATIVE=${{ matrix.native }})
 
     steps:
       - name: Check out repository
@@ -34,8 +39,12 @@ jobs:
 
       - name: Build RUMDEED in testing mode
         run: |
+          set -o pipefail
           cd build
-          make all CC=gcc FC=gfortran TESTING_MODE=1 OPENMP=${{ matrix.openmp }}
+          make all CC=gcc FC=gfortran TESTING_MODE=1 OPENMP=${{ matrix.openmp }} NATIVE=${{ matrix.native }} | tee build.log
+          if [ "${{ matrix.native }}" = "no" ] && grep -q -- '-march=native' build.log; then
+            echo "NATIVE=no build still uses -march=native"; exit 1
+          fi
 
       - name: Run unit and integration tests
         # tests/input sets EMISSION_MODE = 0 (EMISSION_TEST), so running the
