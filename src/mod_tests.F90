@@ -38,6 +38,9 @@ module mod_tests
   double precision, parameter :: cuba_test_mu1 = 0.3d0
   double precision, parameter :: cuba_test_mu2 = 0.7d0
 
+  ! Image charge positions cached by Prepare_Image_Charge_Test
+  double precision, dimension(1:3, 1:8) :: test_ic_pos
+
   ! Passed / failed color strings
   character(len=16), parameter :: passed_str = achar(27)//'[32m PASSED'//achar(27)//'[0m'
   character(len=16), parameter :: failed_str = achar(27)//'[31m FAILED'//achar(27)//'[0m'
@@ -282,6 +285,9 @@ contains
 
     print *, ''
     call Test_Planar_Specialized_Acceleration()
+    call Test_Planar_Image_Charge_Pairs()
+    call Test_Cached_Image_Charge_Pairs()
+    call Test_Torus_Range_Margin()
 
     print *, ''
     call Test_Beeman_Kinematics()
@@ -298,6 +304,7 @@ contains
 
     print *, ''
     call Test_Tip_Acceleration()
+    call Test_Tip_Image_Charge()
 
     ! The two whole-system tests run last: they replace the emission,
     ! boundary and field pointers with the production ones for their
@@ -842,9 +849,10 @@ contains
         inv_r3 = 1.0d0 / (r_dis*r_dis*r_dis)
         force_c = (pre_fac_c*inv_r3) * diff
 
-        force_ic = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
-        force_ic_N(1:2) = -1.0d0*force_ic(1:2)
-        force_ic_N(3)   = force_ic(3)
+        ! The sphere has no mirror symmetry, so each particle of the pair
+        ! needs its own evaluation of the image charge force.
+        force_ic   = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
+        force_ic_N = pre_fac_c * ptr_Image_Charge_effect(pos_2, pos_1)
 
         a_expected(:, j) = a_expected(:, j) + (force_ic_N - force_c) / particles_mass(j)
         a_expected(:, i) = a_expected(:, i) + (force_c + force_ic) / particles_mass(i)
@@ -886,6 +894,84 @@ contains
 
     print '(a)', 'Hyperboloid tip test finished'
   end subroutine Test_Tip_Acceleration
+
+  !-----------------------------------------------------------------------------
+  ! Test the physics of the tip image charge, independent of the formula in
+  ! Sphere_IC_field: the sphere at the top of the tip is a grounded conductor,
+  ! so on its surface the field of a particle together with its image charge
+  ! must be along the surface normal. A wrong prefactor, swapped arguments or
+  ! a direct Coulomb term counted twice all leave a tangential component.
+  ! Also checks that the pair loops give each particle the force that
+  ! Calc_Field_at predicts from the other one, with one time step and with two.
+  subroutine Test_Tip_Image_Charge()
+    use mod_emission_tip, only: Init_Emission_Tip
+    use mod_hyperboloid_tip, only: r_tip
+
+    double precision, dimension(1:3, 1:2) :: R, a_expected
+    double precision, dimension(1:3)      :: par_vel, center, normal, pos, field, field_t
+    double precision                      :: theta, phi, q_save
+    integer                               :: i, k, interval
+    character(len=64)                     :: label
+
+    print '(a)', 'Starting tip image charge test'
+
+    ! The same tip as in Test_Tip_Acceleration
+    call Setup_Test_System(1000.0d0*length_scale, 0.25d-3*time_scale, 100, 2.0d3, .true., 0)
+    emitters_dim(1:3, 1) = (/ 900.0d0, 100.0d0, 100.0d0 /) * length_scale
+    emitters_pos(1:3, 1) = 0.0d0
+    call Init_Emission_Tip()
+    center = (/ 0.0d0, 0.0d0, emitters_dim(3, 1) - r_tip /)
+
+    ! Two particles at different heights and off the axis, so that nothing
+    ! is hidden by symmetry
+    R(:, 1) = (/   4.0d0,   1.0d0, 103.0d0 /) * length_scale
+    R(:, 2) = (/ -12.0d0,   5.0d0, 115.0d0 /) * length_scale
+    par_vel = 0.0d0
+    call Add_Particle(R(:, 1), par_vel, species_elec, 1, 0, -1)
+
+    ! One particle: no tangential field on the sphere
+    do k = 1, 4
+      theta = 0.3d0*k
+      phi = 1.1d0*k
+      normal = (/ sin(theta)*cos(phi), sin(theta)*sin(phi), cos(theta) /)
+      pos = center + r_tip*normal
+      field = Calc_Field_at(pos) - ptr_field_E(pos)
+      field_t = field - dot_product(field, normal)*normal
+      write(label, '(a, i0)') 'Tip image charge: no tangential field, point ', k
+      call Assert_True(norm2(field_t) < 1.0d-3*norm2(field), trim(label))
+    end do
+
+    ! Two particles: the force on each one from the field at its position. Its
+    ! own charge is turned off, because the pair loops leave out the self
+    ! interaction with its own image charge.
+    call Add_Particle(R(:, 2), par_vel, species_elec, 1, 0, -1)
+    do i = 1, 2
+      q_save = particles_charge(i)
+      particles_charge(i) = 0.0d0
+      a_expected(:, i) = q_save*Calc_Field_at(R(:, i)) / particles_mass(i)
+      particles_charge(i) = q_save
+    end do
+    particles_charge_rev = particles_charge_rev + 1
+
+    do interval = 0, 1
+      atom_time_interval = interval
+      two_time_step = (interval /= 0)
+      particles_cur_accel(:, 1:nrPart) = 0.0d0
+      if (two_time_step .eqv. .true.) then
+        call Update_Elec_Acceleration()
+      else
+        call Calculate_Acceleration_Particles()
+      end if
+      do i = 1, 2
+        write(label, '(a, i0, a, i0)') 'Tip image charge: force on particle ', i, ', atom_time_interval = ', interval
+        call Assert_True(norm2(particles_cur_accel(:, i) - a_expected(:, i)) < 1.0d-9*norm2(a_expected(:, i)), trim(label))
+      end do
+    end do
+    atom_time_interval = 0
+    two_time_step = .false.
+
+    print '(a)', 'Tip image charge test finished'
+  end subroutine Test_Tip_Image_Charge
 
 
   !-----------------------------------------------------------------------------
@@ -1732,6 +1818,239 @@ contains
     print *, 'Planar specialized pair loop test finished'
     print *, ''
   end subroutine Test_Planar_Specialized_Acceleration
+
+  !-----------------------------------------------------------------------------
+  ! Every planar pair loop must give each particle the force from the image
+  ! charge partners of the others. The pair loops get the force on both
+  ! particles of a pair from one pass over the partners, where the same charge
+  ! partners (N_IC_MAX > 0) have opposite signs in z on the two particles. The
+  ! expected force is summed here partner by partner, independent of the
+  ! functions in mod_verlet.
+  subroutine Test_Planar_Image_Charge_Pairs()
+    integer, parameter          :: N_par = 4
+    double precision, parameter :: d_test = 100.0d0*length_scale
+    double precision, parameter :: V_test = 2.0d0 ! V
+    character(len=*), parameter :: loop_name(1:4) = (/ 'default       ', 'generic       ', &
+                                                     & 'specialized   ', 'two time steps' /)
+
+    double precision, dimension(1:3, 1:N_par) :: R, a_expected
+    double precision, dimension(1:3)          :: par_vel, field
+    double precision                          :: max_dev
+    integer, dimension(1:N_par)               :: species
+    integer                                   :: i, j, n, Nic, loop
+    character(len=64)                         :: label
+
+    print '(a)', 'Starting planar image charge pair test'
+
+    ! Spread over the gap, where the same charge partners matter the most. Both
+    ! species, so that all the pair loops of the two-time-step mode are used.
+    R(:, 1) = (/  0.0d0,  0.0d0, 20.0d0 /) * length_scale
+    R(:, 2) = (/ 10.0d0, -4.0d0, 80.0d0 /) * length_scale
+    R(:, 3) = (/ -7.0d0, 12.0d0, 45.0d0 /) * length_scale
+    R(:, 4) = (/  5.0d0,  9.0d0, 93.0d0 /) * length_scale
+    species = (/ species_elec, species_elec, species_ion, species_ion /)
+    par_vel = 0.0d0
+
+    do Nic = 0, 2
+      call Setup_Test_System(d_test, 0.25d-15, 100, V_test, .true., Nic)
+      ptr_field_E => field_E_planar
+      ptr_Image_Charge_effect => Force_Image_charges_v2
+      do i = 1, N_par
+        call Add_Particle(R(:, i), par_vel, species(i), 1, 1, -1)
+      end do
+
+      do i = 1, N_par
+        field = (/ 0.0d0, 0.0d0, -1.0d0*V_test/d_test /)
+        do j = 1, N_par
+          if (j == i) cycle
+          ! n = 0 is the particle itself and its partner below the cathode
+          do n = -Nic, Nic
+            field = field + Point_Charge_Field(R(3, j) + 2.0d0*n*d_test, particles_charge(j))
+            field = field + Point_Charge_Field(2.0d0*n*d_test - R(3, j), -1.0d0*particles_charge(j))
+          end do
+        end do
+        a_expected(:, i) = particles_charge(i)*field/particles_mass(i)
+      end do
+
+      do loop = 1, 4
+        particles_cur_accel(:, 1:nrPart) = 0.0d0
+        select case (loop)
+        case (1) ! The OpenACC kernel in OpenACC builds
+          call Calculate_Acceleration_Particles()
+        case (2)
+          call Calculate_Acceleration_Particles_Generic()
+        case (3)
+          call Calculate_Acceleration_Particles_Planar()
+        case default
+          atom_time_interval = 1
+          two_time_step = .true.
+          call Update_Elec_Acceleration()
+          call Update_Ion_Acceleration()
+          atom_time_interval = 0
+          two_time_step = .false.
+        end select
+
+        max_dev = 0.0d0
+        do i = 1, N_par
+          max_dev = max(max_dev, norm2(particles_cur_accel(:, i) - a_expected(:, i))/norm2(a_expected(:, i)))
+        end do
+        write(label, '(a, i0, a)') 'Planar image charge pairs: N_IC_MAX = ', Nic, ', '//trim(loop_name(loop))
+        call Assert_True(max_dev < 1.0d-9, trim(label))
+      end do
+    end do
+
+    print '(a)', 'Planar image charge pair test finished'
+
+  contains
+
+    ! Field at particle i from a charge q at the height z_q, at the x and y
+    ! coordinates of particle j
+    function Point_Charge_Field(z_q, q) result(E)
+      double precision, intent(in)     :: z_q, q
+      double precision, dimension(1:3) :: E, diff
+
+      diff = R(:, i) - (/ R(1, j), R(2, j), z_q /)
+      E = q/(4.0d0*pi*epsilon_0*epsilon_r) * diff/sqrt(sum(diff**2) + coulomb_softening**2)**3
+    end function Point_Charge_Field
+  end subroutine Test_Planar_Image_Charge_Pairs
+
+  !-----------------------------------------------------------------------------
+  ! The cylindrical tip and the torus serve the image charges in the pair loops
+  ! by particle index, from a cache that is filled once per call. Both particles
+  ! of a pair must get the force from the image charge of the other one. The
+  ! real geometries need large data files, so this uses the image charge of a
+  ! grounded sphere next to the particles, which has no mirror symmetry either.
+  subroutine Test_Cached_Image_Charge_Pairs()
+    integer, parameter :: N_par = 4
+
+    double precision, dimension(1:3, 1:N_par) :: R, a_expected
+    double precision, dimension(1:3)          :: par_vel
+    double precision                          :: q_save, max_dev
+    integer, dimension(1:N_par)               :: species
+    integer                                   :: i, interval
+    character(len=64)                         :: label
+
+    print '(a)', 'Starting cached image charge pair test'
+
+    call Setup_Test_System(100.0d0*length_scale, 0.25d-15, 100, 2.0d0, .true., 0)
+    ptr_field_E => field_E_planar
+    ptr_Image_Charge_effect => Image_Charge_Test
+    ptr_Image_Charge_effect_idx => Image_Charge_Test_idx
+    ptr_Image_Charge_Prepare => Prepare_Image_Charge_Test
+
+    R(:, 1) = (/  0.0d0,  0.0d0, 20.0d0 /) * length_scale
+    R(:, 2) = (/ 10.0d0, -4.0d0, 30.0d0 /) * length_scale
+    R(:, 3) = (/ -7.0d0, 12.0d0, 45.0d0 /) * length_scale
+    R(:, 4) = (/  5.0d0,  9.0d0, 13.0d0 /) * length_scale
+    species = (/ species_elec, species_elec, species_ion, species_ion /)
+    par_vel = 0.0d0
+    do i = 1, N_par
+      call Add_Particle(R(:, i), par_vel, species(i), 1, 1, -1)
+    end do
+
+    ! Expected force from the field at each particle, with its own charge
+    ! turned off (the pair loops have no self interaction)
+    do i = 1, N_par
+      q_save = particles_charge(i)
+      particles_charge(i) = 0.0d0
+      a_expected(:, i) = q_save*Calc_Field_at(R(:, i)) / particles_mass(i)
+      particles_charge(i) = q_save
+    end do
+    particles_charge_rev = particles_charge_rev + 1
+
+    do interval = 0, 1
+      atom_time_interval = interval
+      two_time_step = (interval /= 0)
+      test_ic_pos = 0.0d0 ! The pair loops have to fill the cache
+      particles_cur_accel(:, 1:nrPart) = 0.0d0
+      if (two_time_step .eqv. .true.) then
+        call Update_Elec_Acceleration()
+        test_ic_pos = 0.0d0
+        call Update_Ion_Acceleration()
+      else
+        call Calculate_Acceleration_Particles()
+      end if
+
+      max_dev = 0.0d0
+      do i = 1, N_par
+        max_dev = max(max_dev, norm2(particles_cur_accel(:, i) - a_expected(:, i))/norm2(a_expected(:, i)))
+      end do
+      write(label, '(a, i0)') 'Cached image charge pairs: atom_time_interval = ', interval
+      call Assert_True(max_dev < 1.0d-9, trim(label))
+    end do
+
+    ! Back to the planar geometry for the tests that follow
+    atom_time_interval = 0
+    two_time_step = .false.
+    ptr_Image_Charge_effect => Force_Image_charges_v2
+    ptr_Image_Charge_effect_idx => null()
+    ptr_Image_Charge_Prepare => null()
+
+    print '(a)', 'Cached image charge pair test finished'
+  end subroutine Test_Cached_Image_Charge_Pairs
+
+  !-----------------------------------------------------------------------------
+  ! The margin around the image charge table of the torus must widen the range
+  ! for limits of either sign. All the z-coordinates in the table are positive.
+  subroutine Test_Torus_Range_Margin()
+    use mod_torus, only: Add_Range_Margin
+
+    double precision :: min_val, max_val
+
+    print '(a)', 'Starting torus range margin test'
+
+    min_val = 100.0d0
+    max_val = 120.0d0
+    call Add_Range_Margin(min_val, max_val)
+    call Assert_Close(min_val, 90.0d0, 'Torus range margin: positive minimum')
+    call Assert_Close(max_val, 132.0d0, 'Torus range margin: positive maximum')
+
+    min_val = -20.0d0
+    max_val = -10.0d0
+    call Add_Range_Margin(min_val, max_val)
+    call Assert_Close(min_val, -22.0d0, 'Torus range margin: negative minimum')
+    call Assert_Close(max_val, -9.0d0, 'Torus range margin: negative maximum')
+
+    print '(a)', 'Torus range margin test finished'
+  end subroutine Test_Torus_Range_Margin
+
+  ! Position of the image charge used in Test_Cached_Image_Charge_Pairs: the
+  ! source at pos inverted in a sphere (the charge is kept at -1).
+  pure function Image_Position_Test(pos) result(pos_ic)
+    double precision, dimension(1:3), intent(in) :: pos
+    double precision, dimension(1:3)             :: pos_ic
+    double precision, dimension(1:3), parameter  :: center = (/ -30.0d0, 10.0d0, 5.0d0 /) * length_scale
+    double precision, parameter                  :: radius = 12.0d0*length_scale
+
+    pos_ic = center + radius**2/sum((pos - center)**2) * (pos - center)
+  end function Image_Position_Test
+
+  function Image_Charge_Test(pos_1, pos_2)
+    double precision, dimension(1:3)             :: Image_Charge_Test
+    double precision, dimension(1:3), intent(in) :: pos_1, pos_2
+    double precision, dimension(1:3)             :: diff
+
+    diff = pos_1 - Image_Position_Test(pos_2)
+    Image_Charge_Test = -1.0d0*diff/sqrt(sum(diff**2) + coulomb_softening**2)**3
+  end function Image_Charge_Test
+
+  function Image_Charge_Test_idx(pos_1, idx_2)
+    double precision, dimension(1:3)             :: Image_Charge_Test_idx
+    double precision, dimension(1:3), intent(in) :: pos_1
+    integer, intent(in)                          :: idx_2
+    double precision, dimension(1:3)             :: diff
+
+    diff = pos_1 - test_ic_pos(:, idx_2)
+    Image_Charge_Test_idx = -1.0d0*diff/sqrt(sum(diff**2) + coulomb_softening**2)**3
+  end function Image_Charge_Test_idx
+
+  subroutine Prepare_Image_Charge_Test()
+    integer :: i
+
+    do i = 1, nrPart
+      test_ic_pos(:, i) = Image_Position_Test(particles_cur_pos(:, i))
+    end do
+  end subroutine Prepare_Image_Charge_Test
 
   !-----------------------------------------------------------------------------
   ! Test the Fowler-Nordheim functions v_y, t_y and Escape_Prob in

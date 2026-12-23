@@ -165,44 +165,38 @@ contains
   ! Image charge effects of a sphere placed at the top of the tip.
   ! (Moved here from mod_emission_tip so that mod_verlet can reference it for
   ! the OpenACC geometry dispatch.)
+  !
+  ! Same convention as Force_Image_charges_v2: the effect at pos_1 of the image
+  ! charge partner of the particle at pos_2. For a source at the distance s from
+  ! the center of a sphere with radius R the partner has the relative charge
+  ! -R/s and sits at the distance R**2/s from the center, on the line from the
+  ! center to the source. Returns
+  ! F = -R/s * (pos_1 - pos_ic)/r**3
+  ! i.e. without q_1*q_2/(4*pi*epsilon_0) and without the direct Coulomb term of
+  ! the source. The callers add both.
+  !
+  ! Unlike the planar geometry there is no mirror symmetry between the two
+  ! particles of a pair: the force on the other particle needs a second call
+  ! with the arguments swapped.
   function Sphere_IC_field(pos_1, pos_2)
     double precision, dimension(1:3)             :: Sphere_IC_field
-    double precision, dimension(1:3), intent(in) :: pos_1, pos_2
-    double precision                 :: x_a, y_a, z_a
-    double precision                 :: x_b, y_b, z_b
-    double precision                 :: x, y, z
-    double precision                 :: z_0, Sphere_R
-    double precision                 :: dis_a, tmp_dis_a, tmp_dis_b
+    double precision, dimension(1:3), intent(in) :: pos_1 ! Position to evaluate the effect at
+    double precision, dimension(1:3), intent(in) :: pos_2 ! Position of the particle that is imaged
+    double precision, dimension(1:3)             :: center, pos_s, diff
+    double precision                             :: s, r
 
     if (image_charge .eqv. .true.) then
+      center = (/ 0.0d0, 0.0d0, h_tip - r_tip /)
+      pos_s = pos_2 - center
 
-      z_0 = h_tip - r_tip
-      Sphere_R = r_tip
+      ! Particles outside the tip always have s > r_tip. The max only keeps the
+      ! result finite for a particle that has just crossed into the tip (it is
+      ! marked for removal and has zero charge).
+      s = max(sqrt( sum(pos_s**2) ), r_tip)
 
-      !print *, 'Sphere_R = ', Sphere_R
-      !print *, 'z_0 = ', z_0
-
-      x_a = pos_1(1)
-      y_a = pos_1(2)
-      z_a = pos_1(3)
-
-      x = pos_2(1)
-      y = pos_2(2)
-      z = pos_2(3)
-
-      dis_a = sqrt(x_a**2 + y_a**2 + (z_a - z_0)**2)
-
-      z_b = z_0 + Sphere_R**2 / ( sqrt(1 + x_a**2/(z_a - z_0)**2 + y_a**2/(z_a - z_0)**2) * dis_a )
-      x_b = (z_b - z_0) * x_a / (z_a - z_0)
-      y_b = (z_b - z_0) * y_a / (z_a - z_0)
-
-      tmp_dis_a = ( (x - x_a)**2 + (y - y_a)**2 + (z - z_a)**2 )**(3.0d0/2.0d0)
-      tmp_dis_b = ( (x - x_b)**2 + (y - y_b)**2 + (z - z_b)**2 )**(3.0d0/2.0d0)
-
-      Sphere_IC_field(1) = 1.0d0*q_0/(4.0d0*pi*epsilon_0) * ( (x_a - x)/tmp_dis_a - (Sphere_R*(x_b - x))/(dis_a*tmp_dis_b) )
-      Sphere_IC_field(2) = 1.0d0*q_0/(4.0d0*pi*epsilon_0) * ( (y_a - y)/tmp_dis_a - (Sphere_R*(y_b - y))/(dis_a*tmp_dis_b) )
-      Sphere_IC_field(3) = 1.0d0*q_0/(4.0d0*pi*epsilon_0) * ( (z_a - z)/tmp_dis_a - (Sphere_R*(z_b - z))/(dis_a*tmp_dis_b) )
-
+      diff = pos_1 - (center + (r_tip/s)**2 * pos_s)
+      r = sqrt( sum(diff**2) + coulomb_softening**2 ) ! Plummer softening, eps = coulomb_softening
+      Sphere_IC_field = -1.0d0*(r_tip/s) * diff / (r*r*r) ! -1.0d0 because of the opposite charge
     else
       Sphere_IC_field = 0.0d0
     end if

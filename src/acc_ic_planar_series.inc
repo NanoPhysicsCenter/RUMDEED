@@ -14,7 +14,15 @@
 !          Nic, d_loc     N_ic_max and the gap spacing d
 ! Outputs: ic_x, ic_y, ic_z  the summed contribution, without the charge
 !                            prefactor (the caller applies pre_fac_c)
-! Clobbers: z_ic, diff_z, r, inv_r3, n
+!          ic_z_rev          the z component with the two roles swapped: the
+!                            effect at z_b of the partners of a particle at z_a
+! Clobbers: z_ic, diff_z, r, inv_r3, ic_z_same, n
+!
+! With the roles swapped the partners sit at the same distances, so the x and y
+! components only change sign with the lateral offset: the swapped effect is
+! (-ic_x, -ic_y, ic_z_rev). In z the opposite charge partners depend on
+! z_a + z_b and give the same component on both particles, but the same charge
+! partners depend on z_a - z_b and change sign. ic_z = ic_z_rev only for Nic = 0.
 
 ! n = 0: Opposite charge partner below the bottom plane
 z_ic = -1.0d0*z_b
@@ -23,7 +31,8 @@ r = sqrt( dxy2 + diff_z**2 + coulomb_softening**2 ) ! Plummer softening, eps = c
 inv_r3 = 1.0d0 / (r*r*r)
 ic_x = -diff_x*inv_r3
 ic_y = -diff_y*inv_r3
-ic_z = -diff_z*inv_r3
+ic_z = -diff_z*inv_r3 ! Opposite charge partners only, until the end of the loop
+ic_z_same = 0.0d0
 
 !$acc loop seq
 do n = 1, Nic
@@ -51,7 +60,7 @@ do n = 1, Nic
   inv_r3 = 1.0d0 / (r*r*r)
   ic_x = ic_x + diff_x*inv_r3
   ic_y = ic_y + diff_y*inv_r3
-  ic_z = ic_z + diff_z*inv_r3
+  ic_z_same = ic_z_same + diff_z*inv_r3
 
   z_ic = -2.0d0*n*d_loc + z_b
   diff_z = z_a - z_ic
@@ -59,5 +68,8 @@ do n = 1, Nic
   inv_r3 = 1.0d0 / (r*r*r)
   ic_x = ic_x + diff_x*inv_r3
   ic_y = ic_y + diff_y*inv_r3
-  ic_z = ic_z + diff_z*inv_r3
+  ic_z_same = ic_z_same + diff_z*inv_r3
 end do
+
+ic_z_rev = ic_z - ic_z_same
+ic_z     = ic_z + ic_z_same
