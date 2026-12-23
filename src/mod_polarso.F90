@@ -1231,9 +1231,10 @@ contains
                     else
                         is_emitter = 0
                     end if
-                case (4) ! Ring
-                    point_radius = sqrt(point_coord(1)**2 + point_coord(2)**2)
-                    if ((point_radius <= emitters_ring(1,1)) .and. (point_radius >= emitters_ring(2,1))) then
+                case (4) ! Ring, centered at pos + dim (see Ring_Position in mod_field_emission_v2)
+                    point_radius = sqrt((point_coord(1) - emit_lim(1,2))**2 + (point_coord(2) - emit_lim(2,2))**2)
+                    ! The tolerance keeps grid points that lie on the edge from dropping out through rounding
+                    if ((point_radius <= emitters_ring(1,1) + 1.0d-6*hx) .and. (point_radius >= emitters_ring(2,1) - 1.0d-6*hx)) then
                         is_emitter = 1
                     else
                         is_emitter = 0

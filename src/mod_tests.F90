@@ -306,6 +306,9 @@ contains
     call Test_Planar_System()
 
     print *, ''
+    call Test_Ring_Emitter()
+
+    print *, ''
     call Test_Tip_System()
 
 #if defined(_OPENMP)
@@ -2349,6 +2352,89 @@ contains
     print *, 'Planar field emission system test finished'
     print *, ''
   end subroutine Test_Planar_System
+
+  !-----------------------------------------------------------------------------
+  ! A ring emitter in mod_field_emission_v2 must integrate the supply over, and
+  ! emit from, a ring centered at emitters_pos + emitters_dim. The work function
+  ! is low only on that ring, so the integral has the analytic value only when
+  ! it is taken over the right place.
+  subroutine Test_Ring_Emitter()
+    double precision, parameter      :: d_test = 1000.0d0*length_scale
+    double precision, parameter      :: V_test = 2.0d3 ! V
+    double precision, parameter      :: R_out = 60.0d0*length_scale
+    double precision, parameter      :: width = 20.0d0*length_scale
+    integer, parameter               :: N_chains = 100
+    double precision, dimension(1:3) :: pos, field, dim_save, pos_save, ring_save
+    double precision                 :: N_sup, expected, df, F, r
+    logical                          :: on_ring
+    logical, dimension(1:4)          :: quadrant_hit
+    integer                          :: i, k, type_save
+
+    print '(a)', 'Starting ring emitter test'
+
+    dim_save = emitters_dim(:, 1)
+    pos_save = emitters_pos(:, 1)
+    ring_save = emitters_ring(:, 1)
+    type_save = emitters_type(1)
+
+    call Setup_Test_System(d_test, 0.25d-15, 100, V_test, .true., 0)
+    nrEmit = 1
+    emitters_type(1) = EMIT_RING
+    emitters_pos(:, 1) = (/ 500.0d0, 200.0d0, 0.0d0 /) * length_scale
+    emitters_dim(:, 1) = (/ R_out, R_out, width /)
+    emitters_ring(:, 1) = (/ R_out, R_out - width, width /)
+    call Init_Field_Emission_v2()
+    ptr_Work_fun => Ring_Work_Fun_Test
+    call Seed_RNG_Deterministic()
+
+    ! Uniform field and work function: the supply is a constant times the area
+    pos = emitters_pos(:, 1) + (/ 2.0d0*R_out - 0.5d0*width, R_out, 0.0d0 /)
+    field = Calc_Field_at(pos)
+    expected = pi*(R_out**2 - (R_out - width)**2) * Elec_Supply_V2(field(3), pos, 1)
+    call Do_Surface_Integration_FE(1, N_sup)
+    call Assert_True(abs(N_sup - expected) < 1.0d-2*expected, 'Ring emitter: supply integral')
+
+    on_ring = .true.
+    quadrant_hit = .false.
+    do i = 1, N_chains
+      k = 0
+      call Metropolis_Hastings_ring_J(k, 1, df, F, pos)
+      pos(1:2) = pos(1:2) - (emitters_pos(1:2, 1) + emitters_dim(1:2, 1)) ! From the center
+      r = norm2(pos(1:2))
+      if ((r < (R_out - width)*(1.0d0 - 1.0d-9)) .or. (r > R_out*(1.0d0 + 1.0d-9))) on_ring = .false.
+      k = 1
+      if (pos(1) > 0.0d0) k = k + 1
+      if (pos(2) > 0.0d0) k = k + 2
+      quadrant_hit(k) = .true.
+    end do
+    call Assert_True(on_ring, 'Ring emitter: sampled positions are on the ring')
+    call Assert_True(all(quadrant_hit), 'Ring emitter: sampled positions go all the way around')
+
+    call Clean_Up_Field_Emission_v2()
+    ptr_Work_fun => Const_Work_Fun_Test
+    emitters_dim(:, 1) = dim_save
+    emitters_pos(:, 1) = pos_save
+    emitters_ring(:, 1) = ring_save
+    emitters_type(1) = type_save
+
+    print '(a)', 'Ring emitter test finished'
+  end subroutine Test_Ring_Emitter
+
+  ! Work function for Test_Ring_Emitter: 2 eV on the ring and 4 eV elsewhere
+  double precision function Ring_Work_Fun_Test(pos, emit, sec)
+    double precision, dimension(1:3), intent(in) :: pos
+    integer, intent(in)                          :: emit
+    integer, intent(out), optional               :: sec
+    double precision                             :: r
+
+    r = norm2(pos(1:2) - (emitters_pos(1:2, emit) + emitters_dim(1:2, emit)))
+    if ((r > emitters_ring(2, emit)*(1.0d0 - 1.0d-9)) .and. (r < emitters_ring(1, emit)*(1.0d0 + 1.0d-9))) then
+      Ring_Work_Fun_Test = 2.0d0
+    else
+      Ring_Work_Fun_Test = 4.0d0
+    end if
+    if (present(sec) .eqv. .true.) sec = 1
+  end function Ring_Work_Fun_Test
 
   !-----------------------------------------------------------------------------
   ! Whole system test for the hyperboloid tip: run the production tip field
