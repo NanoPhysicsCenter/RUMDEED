@@ -18,6 +18,7 @@ program RUMDEED
   use mod_field_emission_2D
   use mod_field_thermo_emission
   use mod_polarso
+  use mod_cuba_integration, only: cuba_suave_nnew
   !use mod_therminoic_emission
   use mod_cylindrical_tip
   use mod_torus
@@ -292,6 +293,11 @@ program RUMDEED
   if (nrEmit_index_invalid > 0) then
     print '(a, i0, a)', 'RUMDEED: WARNING ', nrEmit_index_invalid, &
         & ' absorbed electrons carried an emitter index outside 1:MAX_EMITTERS'
+  end if
+  if (nrCuba_inaccurate > 0) then
+    print '(a, i0, a)', 'RUMDEED: WARNING ', nrCuba_inaccurate, &
+        & ' integrations of the emission did not reach the requested accuracy'
+    print '(a)', 'RUMDEED: Increase CUBA_MAXEVAL, or CUBA_EPSABS and CUBA_EPSREL'
   end if
   if (nrFN_l_clamped > 0) then
     print '(a, i0, a)', 'RUMDEED: NOTE ', nrFN_l_clamped, &
@@ -639,10 +645,25 @@ contains
       print '(a, 2es12.4)', 'RUMDEED: ERROR CUBA_EPSABS and CUBA_EPSREL must not be negative: ', cuba_epsabs, cuba_epsrel
       error stop 1
     end if
+    if (max(cuba_epsabs, cuba_epsrel) <= 0.0d0) then
+      print '(a)', 'RUMDEED: ERROR CUBA_EPSABS and CUBA_EPSREL are both zero, no integration can reach that accuracy'
+      error stop 1
+    end if
 
     if ((cuba_mineval < 0) .or. (cuba_maxeval < 1)) then
       print '(a)', 'RUMDEED: ERROR CUBA_MINEVAL must not be negative and CUBA_MAXEVAL must be positive'
       print '(a, i0, a, i0)', 'RUMDEED: CUBA_MINEVAL = ', cuba_mineval, ', CUBA_MAXEVAL = ', cuba_maxeval
+      error stop 1
+    end if
+    ! Cuba uses 4-byte integers, also in POLARSO builds
+    if ((cuba_mineval > cuba_maxeval) .or. (int(cuba_maxeval, kind=8) > 2147483647_8)) then
+      print '(a)', 'RUMDEED: ERROR CUBA_MAXEVAL must be from CUBA_MINEVAL to 2147483647'
+      print '(a, i0, a, i0)', 'RUMDEED: CUBA_MINEVAL = ', cuba_mineval, ', CUBA_MAXEVAL = ', cuba_maxeval
+      error stop 1
+    end if
+    if ((cuba_method == cuba_method_suave) .and. (cuba_maxeval < cuba_suave_nnew)) then
+      print '(a, i0, a, i0)', 'RUMDEED: ERROR CUBA_MAXEVAL must be at least ', cuba_suave_nnew, &
+            & ' with CUBA_METHOD = 1 (Suave), CUBA_MAXEVAL = ', cuba_maxeval
       error stop 1
     end if
   end subroutine Check_Mode_Variables
@@ -757,6 +778,7 @@ contains
     nrSection_clamped = 0
     nrEmit_index_invalid = 0
     nrFN_l_clamped = 0
+    nrCuba_inaccurate = 0
     nrWork_emit_type_unknown = 0
 
     ! ID starts with 0

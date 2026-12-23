@@ -2424,7 +2424,7 @@ contains
 
     double precision, dimension(1:1) :: integral, error_out, prob
     double precision                 :: ref_scalar, exact_gauss
-    integer                          :: nregions, neval, fail, m
+    integer                          :: nregions, neval, fail, m, k
 
     ! Saved global integration settings
     integer          :: method_save, mineval_save, maxeval_save
@@ -2475,7 +2475,35 @@ contains
       call Assert_Close(integral(1), exact_gauss, 'Cuba '//trim(mname(m))//': Gaussian peak integral')
       call Assert_True(abs(integral(1) - exact_gauss) <= 10.0d0*error_out(1) + 1.0d-8, &
                      & 'Cuba '//trim(mname(m))//': true error within 10x the estimate')
+
+      ! A NaN or an infinity anywhere must give an invalid result, and leave
+      ! Cuba usable. This stops the program in Cuba_Integrate, so call Cuba directly.
+      do k = 1, 2
+        call Cuba_Call(test_integrand_bad_v, 64, k, integral, error_out, prob, nregions, neval, fail)
+        call Assert_True(Cuba_Status(integral(1), error_out(1), prob(1), neval, fail) == cuba_invalid, &
+                       & 'Cuba '//trim(mname(m))//': '//trim(merge('NaN     ', 'infinity', k == 1))//' is an invalid result')
+      end do
+      call Cuba_Integrate(test_integrand_poly, 1, poly_ud, integral, error_out, prob, nregions, neval, fail)
+      call Assert_True(abs(integral(1) - ref_scalar) <= 1.0d-8*abs(ref_scalar), &
+                     & 'Cuba '//trim(mname(m))//': works after an aborted integration')
+
+      ! Far too few evaluations for the narrow peak
+      cuba_mineval = 0
+      cuba_maxeval = merge(int(cuba_suave_nnew), 100, m == cuba_method_suave)
+      call Cuba_Call(test_integrand_gauss, 1, 0, integral, error_out, prob, nregions, neval, fail)
+      call Assert_True(Cuba_Status(integral(1), error_out(1), prob(1), neval, fail) == cuba_inaccurate, &
+                     & 'Cuba '//trim(mname(m))//': too few evaluations are inaccurate')
+      cuba_mineval = 1000
+      cuba_maxeval = 5000000
     end do
+
+    ! The limits, with a requested error of 0.01 for an integral of 100
+    call Assert_True(Cuba_Status(100.0d0, 0.0100d0, 0.5d0, 1000, 0) == cuba_ok, 'Cuba status: converged')
+    call Assert_True(Cuba_Status(100.0d0, 0.0104d0, 0.5d0, 1000, 1) == cuba_ok, 'Cuba status: nearly converged')
+    call Assert_True(Cuba_Status(100.0d0, 0.0106d0, 0.5d0, 1000, 1) == cuba_inaccurate, 'Cuba status: not converged')
+    call Assert_True(Cuba_Status(100.0d0, 0.0d0, -999.0d0, 1000, 872) == cuba_inaccurate, 'Cuba status: no main integration')
+    call Assert_True(Cuba_Status(100.0d0, 0.0d0, 0.5d0, 1000, -1) == cuba_invalid, 'Cuba status: Cuba error')
+    call Assert_True(Cuba_Status(0.0d0, 0.0d0, 0.0d0, 0, 0) == cuba_invalid, 'Cuba status: no evaluations')
 
     cuba_method  = method_save
     cuba_epsabs  = epsabs_save
@@ -2522,6 +2550,28 @@ contains
     end do
     test_integrand_poly_v = 0
   end function test_integrand_poly_v
+
+  ! Cuba test integrand: 1, but NaN (userdata = 1) or infinity (userdata = 2) in the corner
+  integer(c_int) function test_integrand_bad_v(ndim, xx, ncomp, ff, userdata, nvec)
+    use, intrinsic :: iso_c_binding, only: c_int
+    use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan, ieee_positive_inf
+    integer(c_int), intent(in) :: ndim, ncomp, userdata, nvec
+    double precision, intent(in), dimension(1:ndim, 1:nvec)   :: xx
+    double precision, intent(out), dimension(1:ncomp, 1:nvec) :: ff
+    integer :: k
+
+    ff = 1.0d0
+    do k = 1, nvec
+      if (all(xx(:, k) > 0.8d0)) then
+        if (userdata == 1) then
+          ff(1, k) = ieee_value(1.0d0, ieee_quiet_nan)
+        else
+          ff(1, k) = ieee_value(1.0d0, ieee_positive_inf)
+        end if
+      end if
+    end do
+    test_integrand_bad_v = 0
+  end function test_integrand_bad_v
 
   ! Cuba test integrand: Gaussian peak at (mu1, mu2). The analytic value is
   ! computed in Test_Cuba_Integration with Gauss_Column_Integral.

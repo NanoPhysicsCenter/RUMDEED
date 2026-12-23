@@ -122,9 +122,11 @@ CUBA_EPSREL
     Requested relative error of the integration. The default is 1.0d-3. The integration stops when either the absolute or the
     relative error is reached.
 CUBA_MINEVAL
-    Minimum number of integrand evaluations, default 1000.
+    Minimum number of integrand evaluations, default 1000. It must not be larger than CUBA_MAXEVAL.
 CUBA_MAXEVAL
-    Maximum number of integrand evaluations, default 5000000.
+    Maximum number of integrand evaluations, default 5000000. Suave needs at least 1000. If the requested accuracy is not reached within them, the run
+    continues with the best estimate. It prints a warning each time, and the number of such integrations at the end.
+    The run stops with an error if the integral has no valid value, e.g. because the work function is not a number.
 
 .. rubric:: Collisions and background gas
 

@@ -207,6 +207,7 @@ a particle from one file to another.
     - float
     - float
 
+| The fail flag is 0 if the requested accuracy was reached, and positive if it was not. A probability of -999 with a positive fail flag means that Divonne ran out of evaluations before its main integration.
 | Note that the cylindrical tip and torus emission modes omit the first column (the number of the emitter).
 
 ----------
