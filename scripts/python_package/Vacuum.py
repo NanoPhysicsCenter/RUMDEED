@@ -1,13 +1,14 @@
 import numpy as np
 import pandas as pd
 from scipy.constants import pi, m_e, hbar, e, epsilon_0
+from scipy.special import xlogy
 
 # ----------------------------------------------------------------
 # Calculate the Entropy of a Matrix
 # See:
 # Wang, C. and Zhao, H., 2018. Spatial Heterogeneity Analysis: Introducing a New Form of Spatial Entropy. Entropy, 20(6), p.398.
 #
-# Mat: The matrix
+# Mat: The matrix, with Mat[j, i] the square in row j (y-direction) and column i (x-direction)
 # x_len: Length of squares in x-direction
 # y_len: Length of squares in y-direction
 # w_1: Value of work function for type 1 of squares
@@ -33,27 +34,30 @@ def Calc_Entropy(Mat, x_len, y_len, w_1, w_2, r_mean):
                 n_2 = n_2 + 1
 
 
+            # Squares above and below share a horizontal edge of length x_len,
+            # squares to the left and right a vertical edge of length y_len.
+
             # Above
             j_n = j - 1
             i_n = i
             if (j_n >= 0):
                 w_n = Mat[j_n, i_n]
                 if (np.abs(w_n - w) > 1.0E-6):
-                    edge_length = edge_length + 1.0*y_len
+                    edge_length = edge_length + 1.0*x_len
             # Below
             j_n = j + 1
             i_n = i
             if (j_n <= (y_num-1)):
                 w_n = Mat[j_n, i_n]
                 if (np.abs(w_n - w) > 1.0E-6):
-                    edge_length = edge_length + 1.0*y_len
+                    edge_length = edge_length + 1.0*x_len
             # Left
             j_n = j
             i_n = i - 1
             if (i_n >= 0):
                 w_n = Mat[j_n, i_n]
                 if (np.abs(w_n - w) > 1.0E-6):
-                    edge_length = edge_length + 1.0*x_len
+                    edge_length = edge_length + 1.0*y_len
 
             # Right
             j_n = j 
@@ -61,7 +65,7 @@ def Calc_Entropy(Mat, x_len, y_len, w_1, w_2, r_mean):
             if (i_n <= (x_num-1)):
                 w_n = Mat[j_n, i_n]
                 if (np.abs(w_n - w) > 1.0E-6):
-                    edge_length = edge_length + 1.0*x_len
+                    edge_length = edge_length + 1.0*y_len
 
     if (n_1 + n_2) == 0:
         raise ValueError('Calc_Entropy: no cell of the matrix has the work function w_1 or w_2')
@@ -117,21 +121,28 @@ a_FN = e**2/(16.0*pi**2*hbar) # A eV V^{-2}
 b_FN = -4.0/(3.0*hbar) * np.sqrt(2.0*m_e*e) # eV^{-3/2} V m^{-1}
 l_const = e / (4.0*pi*epsilon_0) # eV^{2} V^{-1} m
 
+# The Schottky-Nordheim barrier functions t(y) and v(y)
+# F the field in V/m, only its magnitude matters
+# w_theta the work function in eV
+# Both are 1 in the limit of zero field. xlogy(l, l) is l*log(l), with the limit 0 for l = 0.
+# Unlike the Fortran code they do not limit l to 1 (barrier below the Fermi level).
 def t_y(F, w_theta):
-    l = l_const * F / w_theta**2 # l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
-    t_y = 1.0 + l*( 1.0/9.0 - 1.0/18.0*np.log(l) )
+    l = l_const * np.abs(F) / w_theta**2 # l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
+    t_y = 1.0 + l/9.0 - xlogy(l, l)/18.0
     return t_y
 
 def v_y(F, w_theta):
-    l = l_const * F / w_theta**2 # l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
-    v_y = 1.0 - l + 1.0/6.0 * l * np.log(l)
+    l = l_const * np.abs(F) / w_theta**2 # l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
+    v_y = 1.0 - l + xlogy(l, l)/6.0
     return v_y
 
 # ----------------------------------------------------------------
 # Calculates the Fowler-Nordheim current density
-# F the field in V/m
+# F the field in V/m, only its magnitude matters. No field gives no current.
 # w_theta the work function in eV
 def J_FN(F_, w_theta):
     F = np.abs(F_)
-    J = a_FN/(w_theta*t_y(F, w_theta)**2)*F**2 * np.exp(v_y(F, w_theta)*b_FN*w_theta**(3/2)/F)
+    with np.errstate(divide='ignore'): # F = 0 gives exp(-inf) = 0
+        D = np.exp(np.divide(v_y(F, w_theta)*b_FN*w_theta**(3/2), F))
+    J = a_FN/(w_theta*t_y(F, w_theta)**2)*F**2 * D
     return J

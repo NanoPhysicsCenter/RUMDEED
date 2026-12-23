@@ -67,6 +67,26 @@ jobs:
         # planes must finish with exit status 0.
         run: tests/input_checks.sh build/RUMDEED.out
 
+  python-checks:
+    # The analysis scripts in scripts/. They need no RUMDEED executable.
+    runs-on: ubuntu-latest
+
+    name: Python scripts
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Python checks
+        run: |
+          pip install numpy scipy pandas f90nml
+          python tests/python_checks.py
+
   intel-tests:
     # ifx is checked separately because it has compiler bugs gfortran does not
     # have (e.g. ATOMIC CAPTURE on a LOGICAL, rejected CRITICAL names).

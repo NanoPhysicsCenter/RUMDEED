@@ -46,28 +46,34 @@ for filepath in sorted(glob.glob(path.join(folderpath, '*'))):
     emitter_dim         = input_file['input']['emitters_dim']       # Emitter dimentions (list[float, float, float])
     emitter_type        = input_file['input']['emitters_type']      # Emitter type (int)
 
-    # Open the workfunction input file (the file the code reads is called 'work')
-    with open(path.join(filepath, 'work')) as wf_file:
-        array               = [[float(x) for x in line.split()] for line in wf_file]
-        #wf_decision_operator  = int(array[0][0]) # Program load operator?
-        wf_matrix_column    = int(array[1][0])    # Matrix number of columns
-        wf_matrix_row       = int(array[1][1])    # Matrix number of rows
-        wf_emitter          = array[2][0]         # Emitter workfunction
-        wf_block            = array[3][0]         # Blocked emitter workfunction
+    # Read the work function file. Only the checkerboard model has the values below
+    work                = rumdeed_io.read_work(path.join(filepath, 'work'))
+    wf_matrix_column    = np.nan                # Matrix number of columns
+    wf_matrix_row       = np.nan                # Matrix number of rows
+    wf_emitter          = np.nan                # Emitter workfunction
+    wf_block            = np.nan                # Blocked emitter workfunction, stays NaN if there is only one value
+    if work['type'] == 1:
+        wf_matrix_column = work['columns']
+        wf_matrix_row    = work['rows']
+        wf_values        = work['matrix'].flatten('F') # Down the first column first
+        wf_emitter       = wf_values[0]
+        wf_others        = wf_values[wf_values != wf_emitter]
+        if wf_others.size > 0:
+            wf_block     = wf_others[0]
 
-    # Open the laser input file (Photoemission specific)
-    with open(path.join(filepath, 'laser')) as laser_file:
-        array               = [[float(x) for x in line.split()] for line in laser_file]
-        #decision_operators  = int(array[0][0]), int(array[0][1]), int(array[0][2]) # Program load operators ([1, 1, 2])
-        laser_energy        = array[1][0]       # Energy of the laser in eV (float)
-        laser_variation     = array[2][0]       # Variation of laser energy in eV (float)
-        pulse_center        = int(array[3][0])  # Center of pulse in steps (int)
-        pulse_width         = int(array[4][0])  # Width of the pulse in steps (Gaussian) (int)
-        pulse_amplitude     = array[5][0]       # Amplitude of the pulse (float)
+    # Read the laser file (Photoemission specific)
+    laser               = rumdeed_io.read_laser(path.join(filepath, 'laser'))
+    laser_energy        = laser['energy']       # Energy of the laser in eV (float)
+    laser_variation     = laser['variation']    # Variation of laser energy in eV (float)
+    pulse_center        = laser['center']       # Center of pulse in steps (float)
+    pulse_width         = laser['width']        # Width of the pulse in steps (Gaussian) (float)
+    pulse_amplitude     = laser['amplitude']    # Amplitude of the pulse (float)
+    if laser['gauss_mode'] != 1:
+        print('NOTE: the Gaussian pulse was off in this run, the pulse values of the laser file had no effect')
 
     # Load absorbed electrons file
     filename_absorbed_top = path.join(filepath, 'out/absorbed_top.dt')
-    data                  = np.loadtxt(filename_absorbed_top) # Read absorbed at anode file
+    data                  = np.loadtxt(filename_absorbed_top, ndmin=2) # Read absorbed at anode file
     absor_elec            = data[:, 3] # Data column for absorbed electrons at the anode
     tot_elec_top          = 0          # Temp var for total electron count in system (float64)
     max_elec_top          = 0          # Temp var. for e count to locate max (float64)
@@ -86,7 +92,7 @@ for filepath in sorted(glob.glob(path.join(folderpath, '*'))):
     # Check when anode pulse ends (last electron exits)
     for k in range(len(absor_elec)):
         max_elec_top = max_elec_top + absor_elec[k]
-        if (tot_elec_top == max_elec_top):
+        if (tot_elec_top > 0 and tot_elec_top == max_elec_top):
             out_pulse_end = data[k, 0]
             break
 
@@ -95,7 +101,7 @@ for filepath in sorted(glob.glob(path.join(folderpath, '*'))):
 
     # Load emitted electron file
     filename_emitted = path.join(filepath, 'out/emitted.dt')
-    data                  = np.loadtxt(filename_emitted) # Read emitted electrons file
+    data                  = np.loadtxt(filename_emitted, ndmin=2) # Read emitted electrons file
     emitted_elec          = data[:, 2] # Data column for electrons emitted in each time step (column 3 is the running total)
     tot_elec_emit         = 0          # Temp var for total electron count in system (float64)
     max_elec_emit         = 0          # Temp var. for e count to locate max (float64)
@@ -114,7 +120,7 @@ for filepath in sorted(glob.glob(path.join(folderpath, '*'))):
     # Check when cathode pulse ends (last electron emitted)
     for k in range(len(emitted_elec)):
         max_elec_emit = max_elec_emit + emitted_elec[k]
-        if (tot_elec_emit == max_elec_emit):
+        if (tot_elec_emit > 0 and tot_elec_emit == max_elec_emit):
             in_pulse_end = data[k, 0]
             break
 
@@ -125,7 +131,7 @@ for filepath in sorted(glob.glob(path.join(folderpath, '*'))):
     try:
         # Current format (particle id added in 2022)
         df = rumdeed_io.read_density_absorb_top(filename)
-    except ValueError:
+    except (ValueError, SystemExit): # The reader exits if the record size does not fit
         # Pre-2022 version without the id field
         dt_old  = np.dtype([('x' , np.float64), ('y', np.float64) , ('vx', np.float64), ('vy', np.float64),
                             ('vz', np.float64), ('emit', np.int32), ('sec', np.int32)                     ])
