@@ -15,6 +15,7 @@ module mod_field_emission_v2
   implicit none
 
   private
+  public :: Do_Surface_Integration_FE, Metropolis_Hastings_ring_J ! For the tests
   public :: Init_Field_Emission_v2, Clean_Up_Field_Emission_v2, t_y, v_y, Escape_Prob, F_avg, Elec_Supply_V2, &
             Test_Field_Emission_Module, E_zunit_planar
 
@@ -111,6 +112,20 @@ contains
   !-----------------------------------------------------------------------------
   ! Initialize the Field Emission
   subroutine Init_Field_Emission_v2()
+    integer :: i
+
+    ! Only rectangles and rings are implemented here
+    do i = 1, nrEmit
+      select case (emitters_type(i))
+        case (EMIT_RECTANGLE, EMIT_RING)
+          continue
+        case default
+          print '(a, i0, a, i0)', 'RUMDEED: ERROR emitter ', i, ' has EMITTERS_TYPE = ', emitters_type(i)
+          print '(a)', 'RUMDEED: EMISSION_MODE = 10 supports only 2 (rectangle) and 4 (ring)'
+          error stop 1
+      end select
+    end do
+
     ! Allocate the number of emitters
     allocate(nrEmitted_emitters(1:nrEmit))
     allocate(residual(1:nrEmit))
@@ -178,18 +193,14 @@ contains
     ! Loop through all of the emitters
     do i = 1, nrEmit
 
-      ! Check the type of the emitter CIRCLE / RECTANGLE
+      ! Check the type of the emitter, RING / RECTANGLE (see Init_Field_Emission_v2)
       if (emitters_delay(i) < step) then
         select case (emitters_type(i))
           case (EMIT_RING)
             ! print *, 'Doing Ring'
             call Do_Field_Emission_Planar_ring(step, i)
-          case (EMIT_CIRCLE, EMIT_RECTANGLE)
+          case (EMIT_RECTANGLE)
             ! print *, 'Doing Rectangle'
-            ! The circle emitter is sampled over its bounding box, the same way
-            ! it was before the ring emitter added this dispatch. Without this
-            ! case a circle emitter would fall through to the default below and
-            ! silently stop emitting.
             call Do_Field_Emission_Planar_rectangle(step, i)
             ! call Do_Field_Emission_Planar_simple(step, i)
           case default
@@ -709,18 +720,14 @@ end function Escape_Prob_log
     ! It gives us coordinates between 0 and 1.
     do k = 1, nvec
       select case (emitters_Type(userdata))
-        case (EMIT_CIRCLE, EMIT_RECTANGLE)
-          ! The circle emitter integrates over its bounding box, like the
-          ! rectangle. Leaving it out would hit the default below and stop the run.
+        case (EMIT_RECTANGLE)
           par_pos(1:2, k) = emitters_pos(1:2, userdata) + xx(1:2, k)*emitters_dim(1:2, userdata) ! x and y position on the surface
           par_pos(3, k) = 0.0d0 ! Height, i.e. on the surface
           A(k) = emitters_dim(1, userdata)*emitters_dim(2, userdata)
         case (EMIT_RING)
           angle = xx(1, k)*2.0d0*pi
           radius = emitters_ring(2, userdata) + xx(2, k)*emitters_ring(3, userdata)
-          par_pos(1, k) = radius*cos(angle)
-          par_pos(2, k) = radius*sin(angle)
-          par_pos(3, k) = 0.0d0 ! Height, i.e. on the surface
+          par_pos(:, k) = Ring_Position(emit, angle, radius)
           A(k) = 2.0d0*pi*emitters_ring(3, userdata)*radius
         case default
           print *, 'RUMDEED: ERROR UNKNOWN EMITTER TYPE'
@@ -1574,9 +1581,7 @@ end function Escape_Prob_log
       call random_number(prop)
       cur_angle = prop(1)*2.0d0*pi
       cur_radius = r_min + prop(2)*emitters_ring(3, emit)
-      cur_pos(1) = cur_radius*cos(cur_angle)
-      cur_pos(2) = cur_radius*sin(cur_angle)
-      cur_pos(3) = 0.0d0 ! On the surface
+      cur_pos = Ring_Position(emit, cur_angle, cur_radius)
 
       ! Calculate the electric field at this position
       if (use_polarso .eqv. .true.) then
@@ -1596,9 +1601,7 @@ end function Escape_Prob_log
           ndim_in = -1
           F_out = 1.0d0
           df_out = -huge(1.0d0)
-          pos_out(1) = r_min
-          pos_out(2) = 0.0d0
-          pos_out(3) = 0.0d0
+          pos_out = Ring_Position(emit, 0.0d0, r_min)
           print *, 'Failed to find spot for emission'
           return ! Exit the function
         end if
@@ -1640,9 +1643,7 @@ end function Escape_Prob_log
         cycle ! Do the next loop iteration, i.e. find a new position.
       end if
 
-      new_pos(1) = new_radius*cos(new_angle)
-      new_pos(2) = new_radius*sin(new_angle)
-      new_pos(3) = 0.0d0 ! On the surface
+      new_pos = Ring_Position(emit, new_angle, new_radius)
 
       ! Calculate the field at the new position
       if (use_polarso .eqv. .true.) then
@@ -1710,41 +1711,18 @@ end function Escape_Prob_log
   end subroutine Metropolis_Hastings_ring_J
 
   ! ----------------------------------------------------------------------------
-  ! Checks the limits of the rectangular region of the emitter
-  subroutine check_limits_metro_ring(par_pos, emit)
-    double precision, dimension(1:3), intent(inout) :: par_pos
-    integer, intent(in)                             :: emit
-    double precision                                :: max_rad,min_rad,max_x,min_x,max_y,min_y,cur_rad,rnd
+  ! Position on the surface of a ring emitter. EMITTERS_POS is the lower left
+  ! corner of the square that encloses the ring and EMITTERS_DIM(1:2) the outer
+  ! radius, so the center is at pos + dim (as in mod_photo_emission).
+  pure function Ring_Position(emit, angle, radius) result(pos)
+    integer, intent(in)              :: emit
+    double precision, intent(in)     :: angle, radius
+    double precision, dimension(1:3) :: pos
 
-
-    max_rad = emitters_ring(1,emit)
-    min_rad = emitters_ring(2,emit)
-
-    max_x = max_rad
-    min_x = -max_rad
-
-    max_y = max_rad
-    min_y = -max_rad
-
-    cur_rad = sqrt(par_pos(1)**2 + par_pos(2)**2)
-
-
-    if ((cur_rad > max_rad) .or. (cur_rad < min_rad)) then
-      call random_number(rnd) ! Random number between 0 and 1 will tell us which component goes to max
-
-      if (rnd <= 0.5) then ! x
-        if (par_pos(1)>max_x) then
-          par_pos(1) = max_x
-        end if
-        par_pos(2) = sqrt(max_rad**2 - par_pos(1)**2)
-      else ! y
-        if (par_pos(2)>max_y) then
-          par_pos(2) = max_y
-        end if
-        par_pos(1) = sqrt(max_rad**2 - par_pos(2)**2)
-      end if
-    end if
-  end subroutine check_limits_metro_ring
+    pos(1) = emitters_pos(1, emit) + emitters_dim(1, emit) + radius*cos(angle)
+    pos(2) = emitters_pos(2, emit) + emitters_dim(2, emit) + radius*sin(angle)
+    pos(3) = 0.0d0 ! On the surface
+  end function Ring_Position
 
   ! Adaptive Metropolis algorithm is log space
   ! See: Haario, Heikki, Eero Saksman, and Johanna Tamminen. "An adaptive Metropolis algorithm." Bernoulli 7.2 (2001): 223-242.

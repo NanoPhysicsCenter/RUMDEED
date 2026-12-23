@@ -60,6 +60,9 @@ run_case zero-steps         1 "$short_run; s/STEPS = 10/STEPS = 0/"
 run_case negative-emitter   1 "$short_run; s/EMITTERS_DIM(1:3, 1) = 100.0d0/EMITTERS_DIM(1:3, 1) = -100.0d0/"
 run_case thermionic-mode-4  1 "s/EMISSION_MODE = 0/EMISSION_MODE = 4/"
 run_case unknown-mode       1 "s/EMISSION_MODE = 0/EMISSION_MODE = 77/"
+run_case mode10-circle      1 "$short_run; s/EMITTERS_TYPE(1) = 2/EMITTERS_TYPE(1) = 1/"
+run_case mode10-no-type     1 "$short_run; /EMITTERS_TYPE(1) = 2/d"
+run_case mode10-ring        0 "$short_run; s/EMITTERS_TYPE(1) = 2/EMITTERS_TYPE(1) = 4/; s/100.0d0, 100.0d0, 0.0d0/100.0d0, 100.0d0, 20.0d0/"
 run_case unknown-keyword    1 "$short_run; s|^/|  NOT_A_KEYWORD = 1,\n/|"
 # tests/work is a 1x1 checkerboard: line 1 the type, line 2 the size, line 3 the value
 run_case work-zero-value    1 "$short_run" '3s/.*/0.0/'
