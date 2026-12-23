@@ -65,6 +65,7 @@ module mod_torus
     double precision :: rho = 0.012d0 * 1.0d-3 ! mm -> m
     double precision :: R_y = 0.05d0 * 1.0d-3 ! mm -> m
     double precision :: R_z = 0.1d0 * 1.0d-3 ! mm -> m
+    public :: Inside_Torus, Check_Boundary_Torus ! For the tests
 
     ! ----------------------------------------------------------------------------
     ! Variables for the Metropolis-Hastings algorithm
@@ -596,56 +597,69 @@ end subroutine Calc_E_Around_Top
 
 !-------------------------------------------!
 ! Check the boundary conditions for the torus
-! Coordinates are in the form of (x, y, z)
-! x = (R + rho*cos(theta))*cos(phi)
-! y = rho*sin(theta)
-! z = (R + rho*cos(theta))*sin(phi)
-! where R is the radius of the torus, rho is the distance from the center of the torus
-! and theta and phi are the angles in the toroidal coordinates.
 subroutine Check_Boundary_Torus(i)
     integer, intent(in) :: i
-    integer             :: sec
 
-    ! Local variables
-    double precision, dimension(1:3) :: pos
-    double precision                 :: phi, x_c, y_c, z_c
-    double precision                 :: dist ! Distance to the torus center curve.
-    ! Must be a local variable: this runs inside the OMP loops of
-    ! Update_*_Position, and the name d is the gap spacing in mod_global.
-
-    pos = particles_cur_pos(:, i)
-
-    ! Check if we are below or above the planes at z = 0 and z = d
-    if (pos(3) <= 0.0d0) then
+    if (particles_cur_pos(3, i) <= 0.0d0) then
+        ! Below the plane at z = 0
         call Mark_Particles_Remove(i, remove_bot)
-    else if (pos(3) > box_dim(3)) then
+    else if (particles_cur_pos(3, i) > box_dim(3)) then
+        ! Above the plane at z = d
         call Mark_Particles_Remove(i, remove_top)
-    else
-        ! Check if we are inside the torus
-
-        ! Find the closest point on the torus center curve
-        phi = atan2(pos(2), pos(1)) ! See notes (Check this! after flip)
-        x_c = 0.0d0
-        y_c = R_y*cos(phi)
-        z_c = R_z*sin(phi)
-
-        ! Calculate the distance from the particle to the center of the torus
-        dist = sqrt((pos(1) - x_c)**2 + (pos(2) - y_c)**2 + (pos(3) - z_c)**2)
-        if (dist <= rho) then
-            ! The particle is inside the torus tube
-            call Mark_Particles_Remove(i, remove_bot)
-        end if
+    else if (Inside_Torus(particles_cur_pos(:, i))) then
+        call Mark_Particles_Remove(i, remove_bot)
     end if
-
-
-    ! To do
-    ! Check the boundary conditions for the particle
-    !if (Check_Boundary_Cylinder_pos(particles_cur_pos(:, i), sec) .eqv. .true.) then
-      ! Remove the particle from the system
-    !  call Mark_Particles_Remove(i, sec)
-    !end if
-
 end subroutine Check_Boundary_Torus
+
+!-------------------------------------------!
+! Is the point inside the tube of the torus, i.e. within rho of the center curve
+! x = 0, y = R_y*cos(phi), z = R_z*sin(phi)?
+!
+! This is the shape the mesh data was calculated for. Convert_to_xyz describes a
+! slightly thinner tube on the sides, because it moves out from the center curve
+! along (cos(phi), sin(phi)) rather than along the normal of the ellipse. They
+! agree at the top of the loop, where the electrons are emitted.
+!
+! The closest point on the ellipse is (R_y**2*y/(t + R_y**2), R_z**2*z/(t + R_z**2)),
+! where t is the largest root of
+! G(t) = (R_y*y/(t + R_y**2))**2 + (R_z*z/(t + R_z**2))**2 - 1.
+! G is convex and decreasing for t > -min(R_y, R_z)**2, so Newton's method
+! converges from any t in that range with G(t) >= 0.
+pure logical function Inside_Torus(pos)
+    double precision, dimension(1:3), intent(in) :: pos
+
+    integer, parameter :: max_iter = 50
+    double precision   :: y, z, g_ell, t, dt, u, v, du, dv
+    integer            :: iter
+
+    Inside_Torus = .false.
+
+    if (abs(pos(1)) > rho) return
+
+    ! The ellipse is symmetric, use the first quadrant
+    y = abs(pos(2))
+    z = abs(pos(3))
+
+    ! g_ell is 1 on the ellipse and changes by at most 1/min(R_y, R_z) per unit
+    ! length, which rules out most points. It also keeps t away from the poles of
+    ! G below: the tube is thinner than the smallest radius of curvature.
+    g_ell = sqrt((y/R_y)**2 + (z/R_z)**2)
+    if (abs(g_ell - 1.0d0)*min(R_y, R_z) > rho) return
+
+    ! One of the two terms in G is 1 here, so G >= 0
+    t = max(R_y*y - R_y**2, R_z*z - R_z**2)
+    do iter = 1, max_iter
+      du = 1.0d0/(t + R_y**2)
+      dv = 1.0d0/(t + R_z**2)
+      u = R_y*y*du
+      v = R_z*z*dv
+      dt = (u**2 + v**2 - 1.0d0)/(2.0d0*(u**2*du + v**2*dv))
+      t = t + dt
+      if (abs(dt) < 1.0d-12*R_y**2) exit
+    end do
+
+    Inside_Torus = (pos(1)**2 + (y - R_y**2*y/(t + R_y**2))**2 + (z - R_z**2*z/(t + R_z**2))**2 <= rho**2)
+end function Inside_Torus
 
 !-------------------------------------------!
 ! Calculate the electric field at a point in the system
