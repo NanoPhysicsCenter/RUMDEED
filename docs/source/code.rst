@@ -541,6 +541,9 @@ The torus (a looped carbon nanotube) is parametrized by the angle :math:`\phi` a
     z &= (R_z + \rho\cos\theta) \sin\phi\, .
     \end{split}
 
+Particles are absorbed when they come within :math:`\rho` of the center curve :math:`(0, R_y\cos\phi, R_z\sin\phi)` (``Inside_Torus``).
+This is the shape used in the finite-element model, the parametrization above gives a slightly thinner tube on the sides of the loop.
+
 The area element is :math:`h_\phi h_\theta` with :math:`h_\theta = \rho` and
 
 .. math::

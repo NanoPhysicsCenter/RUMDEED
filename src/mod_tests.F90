@@ -295,6 +295,9 @@ contains
     print *, ''
     call Test_Transit_Time()
 
+    print *, ''
+    call Test_Torus_Boundary()
+
 
     print *, ''
     call Test_Tip_Acceleration()
@@ -779,6 +782,62 @@ contains
       print *, 'Transit time test finished'
       print *, ''
   end subroutine Test_Transit_Time
+
+  !-----------------------------------------------------------------------------
+  ! The boundary check of the torus must remove particles inside the tube and
+  ! only those. The points are constructed just inside and just outside of the
+  ! tube surface, from the normal of its elliptic center curve.
+  subroutine Test_Torus_Boundary()
+    use mod_torus, only: Inside_Torus, Check_Boundary_Torus
+
+    double precision, parameter      :: um = 1.0d-6
+    double precision, parameter      :: R_y = 50.0d0*um, R_z = 100.0d0*um, rho = 12.0d0*um ! As in mod_torus
+    integer, parameter               :: N_phi = 181, N_theta = 24
+    double precision, dimension(1:3) :: center, normal, axis, direc, par_vel
+    double precision                 :: phi, theta
+    integer                          :: i, j, n_missed, n_wrong, n_missed_deep
+
+    print '(a)', 'Starting torus boundary test'
+
+    axis = (/ 1.0d0, 0.0d0, 0.0d0 /)
+    n_missed = 0
+    n_missed_deep = 0
+    n_wrong = 0
+    do i = 1, N_phi
+      phi = pi*(i - 1)/(N_phi - 1)
+      center = (/ 0.0d0, R_y*cos(phi), R_z*sin(phi) /)
+      normal = (/ 0.0d0, R_z*cos(phi), R_y*sin(phi) /)
+      normal = normal/norm2(normal)
+      do j = 1, N_theta
+        theta = 2.0d0*pi*(j - 1)/N_theta
+        direc = cos(theta)*normal + sin(theta)*axis
+        if (.not. Inside_Torus(center + 0.999d0*rho*direc)) n_missed = n_missed + 1
+        if (.not. Inside_Torus(center + 0.3d0*rho*direc)) n_missed_deep = n_missed_deep + 1
+        if (Inside_Torus(center + 1.001d0*rho*direc)) n_wrong = n_wrong + 1
+      end do
+    end do
+    call Assert_True(n_missed == 0, 'Torus boundary: points just below the surface are inside')
+    call Assert_True(n_missed_deep == 0, 'Torus boundary: points deep in the tube are inside')
+    call Assert_True(n_wrong == 0, 'Torus boundary: points just above the surface are outside')
+    call Assert_True(.not. (Inside_Torus((/ 0.0d0, 0.0d0, 50.0d0 /)*um) .or. Inside_Torus((/ 0.0d0, 0.0d0, 1.0d0 /)*um)), &
+                   & 'Torus boundary: the hole of the loop is outside')
+
+    ! The boundary check itself: in the tube, in the hole and at the two planes
+    call Setup_Test_System(400.0d0*um, 0.25d-15, 100, 1.0d3, .false., 0)
+    par_vel = 0.0d0
+    call Add_Particle((/ 3.0d0*um, R_y*cos(pi/4.0d0), R_z*sin(pi/4.0d0) /), par_vel, species_elec, 1, 1, -1)
+    call Add_Particle((/ 0.0d0, 0.0d0, 50.0d0 /)*um, par_vel, species_elec, 1, 1, -1)
+    call Add_Particle((/ 0.0d0, 0.0d0, -1.0d0 /)*um, par_vel, species_elec, 1, 1, -1)
+    call Add_Particle((/ 0.0d0, 0.0d0, 401.0d0 /)*um, par_vel, species_elec, 1, 1, -1)
+    do i = 1, 4
+      call Check_Boundary_Torus(i)
+    end do
+    call Assert_True(all(particles_mask(1:4) .eqv. (/ .false., .true., .false., .false. /)), &
+                   & 'Torus boundary: only the particle in the hole is kept')
+    call Remove_Particles(1)
+
+    print '(a)', 'Torus boundary test finished'
+  end subroutine Test_Torus_Boundary
 
   !-----------------------------------------------------------------------------
   ! Test the acceleration and the batched field evaluation for the
