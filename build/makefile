@@ -224,6 +224,7 @@ $(PROJECT_NAME).out: ../src/main.F90 ../cuba/lib/libcuba.a $(TESTING_MODE_STAMP)
 			mod_manual_emission.mod mod_manual_emission.o \
 			kdtree2.o kdtree2_module.mod \
 			mod_polarso.mod mod_polarso.o \
+			stop_signal.o \
 			$(MKL_DEPS)
 		$(FC) $(FFLAGS) $(DEFINES) -D_GIT_VERSION_=\"${GIT_VERSION}\" \
 		    ../src/main.F90 mod_global.o mod_cuba_integration.o mod_verlet.o mod_pair.o \
@@ -235,7 +236,7 @@ $(PROJECT_NAME).out: ../src/main.F90 ../cuba/lib/libcuba.a $(TESTING_MODE_STAMP)
 			mod_work_function.o mod_collisions.o \
 			mod_velocity.o mod_manual_emission.o \
 			mod_polarso.o \
-			kdtree2.o \
+			kdtree2.o stop_signal.o \
 			$(CUBA_LIB) $(MKL_LIBS) -lpthread -lm -ldl -o $(PROJECT_NAME).out
 
 ../cuba/Cuba-4.2.2.tar.gz:
@@ -387,6 +388,10 @@ kdtree2.o: ../src/kdtree2/kdtree2.f90
 
 kdtree2_module.mod: kdtree2.o
 	@if [ ! -f $@ ]; then rm -f $<; $(MAKE) $<; fi
+
+# The signal numbers come from signal.h, so this one is in C
+stop_signal.o: ../src/stop_signal.c
+		$(CC) -c -O2 ../src/stop_signal.c
 
 # mkl
 mkl_pardiso.o: $(MKLROOT)/include/mkl_pardiso.f90

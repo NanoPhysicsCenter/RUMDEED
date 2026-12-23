@@ -6,7 +6,8 @@
 #
 # Each case runs in its own temporary directory with tests/input modified by a
 # sed script. The production cases use EMISSION_MODE = 10 (planar field
-# emission) for a few time steps, which also smoke-tests a full run.
+# emission) for a few time steps, which also smoke-tests a full run. The last
+# cases check that SIGINT and SIGUSR1 stop a run in order.
 
 set -u
 
@@ -107,6 +108,39 @@ run_case disabled-planes    0 "$short_run; s|^/|  PLANES_N = 3,\n  PLANES_Z(1:3)
 # The mesh data supplied for the cylindrical tip must load and run
 run_case cylinder-data      0 "s/EMISSION_MODE = 0/EMISSION_MODE = 11/; s/STEPS = 2000/STEPS = 3/; s/BOX_DIM = 0.0d0, 0.0d0, 1000.0d0/BOX_DIM = 0.0d0, 0.0d0, 4.0d5/" \
          "" "$tests_dir/../data/Cylinder-CNT"
+
+# run_signal_case <signal name>: a long run must stop in order when it gets the signal
+run_signal_case() {
+  local signal=$1 name="signal-$1"
+  local dir="$work_root/$name"
+  mkdir -p "$dir/pos" "$dir/accel"
+  cp "$tests_dir/work" "$dir/work"
+  sed -e "$short_run; s/STEPS = 10/STEPS = 100000000/" "$tests_dir/input" > "$dir/input"
+  (cd "$dir" && OMP_NUM_THREADS=2 exec "$binary" > log 2>&1) &
+  local pid=$! tries
+  # Every time step flushes its output, so a filled file means that the main loop is running
+  for ((tries = 0; tries < 300; tries++)); do
+    if [ -s "$dir/out/field.dt" ] || ! kill -0 "$pid" 2> /dev/null; then break; fi
+    sleep 0.1
+  done
+  kill -s "$signal" "$pid"
+  for ((tries = 0; tries < 300; tries++)); do
+    if ! kill -0 "$pid" 2> /dev/null; then break; fi
+    sleep 0.1
+  done
+  kill -s KILL "$pid" 2> /dev/null # Only still running if the signal was ignored
+  wait "$pid" 2> /dev/null
+  local status=$?
+  if [ "$status" -eq 0 ] && grep -q "Got signal SIG$signal" "$dir/log" && grep -q "Program finished" "$dir/log"; then
+    echo "PASSED: $name (exit $status)"
+  else
+    echo "FAILED: $name (exit $status, expected 0 and an orderly stop)"
+    tail -n 5 "$dir/log"
+    failed=1
+  fi
+}
+run_signal_case INT
+run_signal_case USR1
 
 if [ "$failed" -ne 0 ]; then
   echo "Some input checks FAILED"

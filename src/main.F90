@@ -5,6 +5,7 @@
 program RUMDEED
 ! Vacuum
   use iso_fortran_env
+  use, intrinsic :: iso_c_binding, only: c_int
 #if defined(_OPENMP)
   use omp_lib
 #endif
@@ -31,6 +32,24 @@ program RUMDEED
   integer, dimension(8)   :: values ! Date and time
 
   double precision, dimension(3) :: par_pos, par_vel
+
+  ! Codes returned by Get_Stop_Signal, see stop_signal.c
+  integer(c_int), parameter :: STOP_NONE = 0, STOP_SIGINT = 1
+  integer(c_int)            :: stop_signal
+
+  interface
+    function Install_Stop_Signals() bind(c, name='install_stop_signals') result(status)
+      import :: c_int
+      implicit none
+      integer(c_int) :: status
+    end function Install_Stop_Signals
+
+    function Get_Stop_Signal() bind(c, name='get_stop_signal') result(code)
+      import :: c_int
+      implicit none
+      integer(c_int) :: code
+    end function Get_Stop_Signal
+  end interface
 
   call date_and_time(VALUES=values)
 
@@ -199,14 +218,23 @@ program RUMDEED
         !call Flush_Data()
       end if
 
+      stop_signal = Get_Stop_Signal()
+      if (stop_signal /= STOP_NONE) then
+        if (stop_signal == STOP_SIGINT) then
+          print '(a, i0)', 'RUMDEED: Got signal SIGINT, stopping main loop after time step ', i
+        else
+          print '(a, i0)', 'RUMDEED: Got signal SIGUSR1, stopping main loop after time step ', i
+        end if
+        exit
+      end if
       if (cought_stop_signal .eqv. .true.) then
-        print '(a)', 'RUMDEED: Got signal SIGINT stopping main loop.'
-        exit ! We cought the signal to stop. Exit the main loop.
+        print '(a, i0)', 'RUMDEED: The emission module asked to stop, stopping main loop after time step ', i
+        exit
       end if
 
     end do
 
-    if (cought_stop_signal .eqv. .false.) then
+    if (i > steps) then ! The loop was not stopped early
       call PrintProgress(10)
     end if
     print '(a)', 'RUMDEED: Main loop finished'
@@ -298,9 +326,6 @@ contains
     print *, ''
   end subroutine PrintProgress
 
-  subroutine Signal_Handler()
-    cought_stop_signal = .true.
-  end subroutine Signal_Handler
 
   ! ----------------------------------------------------------------------------
   ! A subroutine to read the input variable from the file 'input'
@@ -741,15 +766,13 @@ contains
 
     call init_random_seed()
 
-    ! Register a subroutine to catch the SIGINT signal and the slurm
-    ! preemption signal. SIGNAL() is a gfortran specific extension, so the hook
-    ! is guarded on __GFORTRAN__ rather than __GNUC__: the other compilers this
-    ! code is built with (nvfortran, and any clang based flang) define __GNUC__
-    ! on Linux but do not provide SIGNAL(), which would break the build.
-#if defined(__GFORTRAN__)
-    IFAIL = SIGNAL(SIGINT, Signal_Handler) ! SIGINT is used by to stop the simulations by ctrl+c
-    IFAIL = SIGNAL(SIGUSR1, Signal_Handler) ! SIGUSR1 is used by slurm to stop the simulation
-#endif
+    ! Catch SIGINT (Ctrl+C) and SIGUSR1 (slurm) to end the main loop in order.
+    ! The test suite has no main loop, so there the signals keep stopping the program.
+    if (EMISSION_MODE /= EMISSION_TEST) then
+      if (Install_Stop_Signals() /= 0) then
+        print '(a)', 'RUMDEED: WARNING unable to catch the signals SIGINT and SIGUSR1'
+      end if
+    end if
 
     ! Create folder for output files
 #if defined(__PGI)

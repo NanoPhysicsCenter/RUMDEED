@@ -447,23 +447,9 @@ module mod_global
 
   !-----------------------------------------------------------------------------
   ! Other
-  ! VOLATILE because it is written inside a signal handler and polled in the
-  ! main loop; without it an optimizing compiler may hoist the poll out of the
-  ! loop and the run would never stop on the signal.
-  logical, volatile  :: cought_stop_signal = .false. ! If true we stop the main loop
-
-  ! Signal numbers are an ABI property, not a compiler one. SIGINT is 2 on
-  ! every Linux ABI, but SIGUSR1 is 10 only on the asm-generic ABIs; the
-  ! alpha/arm64/mips/parisc/powerpc/sparc headers define it as 30, so a
-  ! hardcoded 10 means slurm's preemption signal is simply never caught on
-  ! those machines (aarch64 included). Unknown architectures keep the old
-  ! asm-generic value rather than failing the build.
-  integer, parameter :: SIGINT = 2 ! Interrupt signal (Ctrl+C)
-#if defined(__alpha__) || defined(__aarch64__) || defined(__mips__) || defined(__hppa__) || defined(__powerpc__) || defined(__sparc__)
-  integer, parameter :: SIGUSR1 = 30 ! User signal 1 (alpha/arm64/mips/pa-risc/ppc/sparc), used by slurm to stop the simulation
-#else
-  integer, parameter :: SIGUSR1 = 10 ! User signal 1 (asm-generic ABIs: x86/x86_64/arm/riscv/m68k/loongarch), used by slurm to stop the simulation
-#endif
+  ! Set by an emission module to stop the main loop after the current time step.
+  ! SIGINT and SIGUSR1 are handled in stop_signal.c and polled in main.F90.
+  logical            :: cought_stop_signal = .false.
   integer            :: nthreads ! Number of OpenMP threads
 
   ! Units tests
