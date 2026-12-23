@@ -103,6 +103,7 @@ a particle from one file to another.
 
 | **absorbed.dt**, **absorbed_bot.dt**, **absorbed_top.dt**, **absorbed_recom.dt** and **absorbed_life.dt**
 | The file absorbed.dt contains the total number of particles removed in each time step, for any reason, while absorbed_bot.dt contains data only for the cathode and absorbed_top.dt only for the anode. The file absorbed_recom.dt contains the number of particles removed through recombination, and absorbed_life.dt the number of ions removed because their lifetime :ref:`ION_LIFE_TIME <run>` expired (its electron column is always 0). Particles consumed by ionization have no file of their own, so the totals in absorbed.dt can exceed the sum of the other four files.
+| Each row contains the particles that were removed in that time step, both those that left the system and those removed by the collisions. Before December 2026, removals by collisions were written one row too late, and those of the last time step were missing.
 | The data in the columns is
 
 .. list-table:: absorbed.dt, absorbed_bot.dt, absorbed_top.dt, absorbed_recom.dt, absorbed_life.dt

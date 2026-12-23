@@ -66,7 +66,7 @@ Data-file read errors and bad namelists exit with `error stop 1`; keep new error
 
 ## Architecture
 
-**Control flow** (`src/main.F90`): read input → `Init` (allocations, output files) → `SELECT CASE (EMISSION_MODE)` calls one module's `Init_*` → `Check_Pointers` → time loop: `ptr_Do_Emission` → `Update_Position` (Verlet) → `Remove_Particles` → `Do_Collisions` → flush. `EMISSION_MODE = 0` runs `Run_Tests` instead of the loop.
+**Control flow** (`src/main.F90`): read input → `Init` (allocations, output files) → `SELECT CASE (EMISSION_MODE)` calls one module's `Init_*` → `Check_Pointers` → time loop: `ptr_Do_Emission` → `Update_Position` (Verlet) → `Remove_Particles` → `Do_Collisions` → `Remove_Particles` → `Write_Absorbed` → flush. `EMISSION_MODE = 0` runs `Run_Tests` instead of the loop.
 
 **Procedure-pointer plug-in design**: geometry and emission physics are selected at runtime through procedure pointers declared in `mod_global.F90` (`ptr_Do_Emission`, `ptr_field_E`, `ptr_Check_Boundary`, `ptr_E_zunit`, `ptr_Image_Charge_effect`, `ptr_Image_Charge_Prepare`, `ptr_Get_Emission_Velocity`, …). Each emission module's `Init_*` must associate all of the ones `Check_Pointers` validates, even if that module doesn't use them itself (e.g. `ptr_E_zunit` feeds the Ramo current in `mod_verlet`).
 
@@ -74,7 +74,7 @@ Emission modes → modules: 1 `mod_photo_emission`, 2 `mod_field_emission` (lega
 
 **Core modules**:
 - `mod_global` holds all shared state: particle arrays (`particles_cur_pos`, `particles_mask`, species, emitter, section, life…), counters, physical constants, the input namelist, file units and the procedure pointers.
-- `mod_pair` handles particle bookkeeping: `Add_Particle`, `Mark_Particles_Remove` (masks a particle and counts the removal reason), `Remove_Particles` (compacts arrays each step), the per-species pointer arrays (`particles_elec/ion/atom_pointer`, `particles_inverse_pointer`), and absorbed/emitted output.
+- `mod_pair` handles particle bookkeeping: `Add_Particle`, `Mark_Particles_Remove` (masks a particle and counts the removal reason), `Remove_Particles` (compacts the arrays, after the boundary check and again after the collisions), the per-species pointer arrays (`particles_elec/ion/atom_pointer`, `particles_inverse_pointer`), and absorbed/emitted output.
 - `mod_verlet` does the integration and the O(N²) Coulomb + image-charge force loops: a generic loop, a planar-specialized loop, two-time-step (`two_time_step`, separate electron/ion steps) variants, OpenACC kernels (`acc_*.inc` include files), and `Calc_Field_at` / `Calc_Field_at_serial` / `Calc_Field_at_Batch`. Use the `_serial` variants inside an existing parallel region.
 - `mod_cuba_integration` wraps Cuba (Suave/Divonne/Cuhre) for surface integrals of the emission current.
 - `mod_collisions` handles electron–N2 ionization/recombination (`COLLISION_MODE` 1–4) and uses `mod_polynomialroots` for crossing times.
