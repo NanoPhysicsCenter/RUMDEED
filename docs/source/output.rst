@@ -7,6 +7,13 @@ Output and data files
 Output files after running the code can be found in the out folder. Files either have an ending in .dt (**D**\ ata **T**\ ext) or .bin (**Bin**\ ary).
 Text files ending in .dt have data organized as columns. Files ending in .bin are binary files. Both file types are described below.
 
+The integers in the binary files are listed as int32 below. An executable built with ``POLARSO=yes`` uses 8-byte integers, so there every
+int32 is an int64. The size of init.bin tells the two apart: it is 72 bytes with int32 and 88 bytes with int64. The reader functions in
+**scripts/python_package/rumdeed_io.py** detect this.
+
+Every particle gets an ID number when it is created, counted from 0. It keeps that ID for the whole simulation, so the ID can be used to follow
+a particle from one file to another.
+
 ----------
 
 | **init.dt**
@@ -82,6 +89,15 @@ Text files ending in .dt have data organized as columns. Files ending in .bin ar
      - integer
      - ...
      - integer
+
+| Some emission modes write different columns:
+
+* Photo emission (mode 1), planar field emission (mode 2) and field emission from 2D materials (modes 5, 6, 7 and 8) have an additional column
+  after the number of emitted particles: the total number of particles emitted since the start of the simulation. The number of electrons in the
+  system is then the fifth column, and the emitters start at the sixth.
+* Photo emission (mode 1) also has an additional last column with the largest number of electrons the Gaussian pulse allows in the time step. It is -1
+  when the Gaussian pulse is off.
+* The hyperboloid tip (mode 3) does not write the columns for each emitter.
 
 ----------
 
@@ -421,7 +437,7 @@ Text files ending in .dt have data organized as columns. Files ending in .bin ar
 ----------
 
 | **ionization_data.bin**
-| The file ionization_data.bin contains one binary record for each ionization event.
+| The file ionization_data.bin contains one binary record for each ionization event. Positions and distances are in meters and speeds in m/s. With continuous ionization (**collision_mode** 1 and 2) there are no atoms in the system, so the distance and the radius are zero, the position is that of the incoming electron and the ion is placed at random up to 1 nm away from it in each direction.
 
 .. list-table:: ionization_data.bin
   :widths: auto
@@ -432,7 +448,7 @@ Text files ending in .dt have data organized as columns. Files ending in .bin ar
     - type
   * - Time step
     - int32
-  * - Ion position (x, y, z)
+  * - Position of the ionization (x, y, z)
     - 3 × float64
   * - Speed of the incoming electron
     - float64
@@ -456,7 +472,7 @@ Text files ending in .dt have data organized as columns. Files ending in .bin ar
 ----------
 
 | **recombination_data.bin**
-| The file recombination_data.bin contains one binary record for each recombination event.
+| The file recombination_data.bin contains one binary record for each recombination event. Positions and distances are in meters and speeds in m/s.
 
 .. list-table:: recombination_data.bin
   :widths: auto
@@ -503,6 +519,7 @@ Text files ending in .dt have data organized as columns. Files ending in .bin ar
 
 | **atom-<step>.bin** and **elec-<step>.bin**
 | Snapshot files of atom and electron positions written every **sample_atom_rate** / **sample_elec_rate** time steps when **sample_atom_file** / **sample_elec_file** is set to ``.TRUE.`` in the input file.
+| atom-<step>.bin has one record for each atom and then one for each ion: the position x, y, z (3 × float64, in meters) and the species (int32, 2 = ion, 3 = atom). elec-<step>.bin has one record for each electron: the position x, y, z and the distance to the nearest other electron (4 × float64, in meters). The distance is 1000 when there is only one electron.
 
 ----------
 

@@ -96,7 +96,7 @@ for filepath in sorted(glob.glob(path.join(folderpath, '*'))):
     # Load emitted electron file
     filename_emitted = path.join(filepath, 'out/emitted.dt')
     data                  = np.loadtxt(filename_emitted) # Read emitted electrons file
-    emitted_elec          = data[:, 3] # Data column for emitted electrons at the cathode
+    emitted_elec          = data[:, 2] # Data column for electrons emitted in each time step (column 3 is the running total)
     tot_elec_emit         = 0          # Temp var for total electron count in system (float64)
     max_elec_emit         = 0          # Temp var. for e count to locate max (float64)
     in_pulse_start        = np.nan

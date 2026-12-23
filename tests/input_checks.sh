@@ -90,6 +90,13 @@ run_case unknown-keyword    1 "$short_run; s|^/|  NOT_A_KEYWORD = 1,\n/|"
 # tests/work is a 1x1 checkerboard: line 1 the type, line 2 the size, line 3 the value
 run_case work-zero-value    1 "$short_run" '3s/.*/0.0/'
 run_case work-zero-size     1 "$short_run" '2s/.*/0 1/'
+# The first line of a particle data file is the number of particles that follow, here mostly atoms
+run_case particle-data      0 "$(add_line 'COLLISION_MODE = 3, P_ABS = 1.0d-3, WRITE_PARTICLE_DATA_FILE = .TRUE.')" "" "$gas_data"
+data_file="$work_root/particle-data/out/particles-10.dt"
+if [ ! -f "$data_file" ] || [ "$(($(head -n 1 "$data_file") + 1))" -ne "$(wc -l < "$data_file")" ]; then
+  echo "FAILED: particle-data has a wrong number of particles, or no file"
+  failed=1
+fi
 # No voltage is valid for a planar run, it just emits nothing
 run_case zero-voltage       0 "$short_run; s/V_S = 2.0d3/V_S = 0.0d0/"
 if grep -qi nan "$work_root/zero-voltage/out/field.dt"; then
