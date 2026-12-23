@@ -34,6 +34,11 @@ module mod_cuba_integration
   integer, parameter, public :: cuba_ok = 0         ! The accuracy goal was met, or nearly met
   integer, parameter, public :: cuba_inaccurate = 1 ! An estimate that missed the accuracy goal
   integer, parameter, public :: cuba_invalid = 2    ! Not a result at all
+  integer, parameter, public :: cuba_unusable = 3   ! The error is larger than the result
+
+  ! An error below this many electrons per time step never stops the program,
+  ! however small the integral is.
+  double precision, parameter :: unusable_min_error = 1.0d0
 
   ! An integrand returns this to Cuba to abort the integration. Cuba then gives fail = -99.
   integer(c_int), parameter :: cuba_abort = -999
@@ -112,8 +117,9 @@ contains
   ! nvec:      Maximum number of points handed to the integrand per call.
   ! userdata:  Passed through to the integrand (the emitter or section number).
   !
-  ! The program stops if there is no valid result, so callers can use the
-  ! integral and divide by neval. If only the accuracy goal was missed they get
+  ! The program stops if there is no valid result, or if the error is larger than
+  ! the result, so callers can use the integral and divide by neval. If only the
+  ! accuracy goal was missed they get
   ! the best estimate, with a warning here and a count at the end of the run.
   subroutine Cuba_Integrate(integrand, nvec, userdata, integral, error_out, prob, nregions, neval, fail)
     integer(c_int), external :: integrand
@@ -137,6 +143,9 @@ contains
         print '(a, 2es12.4)', 'RUMDEED: The emission is NaN or infinite at this point of the unit square: ', bad_point
         print '(a)', 'RUMDEED: Check the work function and the electric field there'
       end if
+    else if (status == cuba_unusable) then
+      print '(a)', 'RUMDEED: ERROR the error in the integration of the emission is larger than the result. ABORTING'
+      print '(a)', 'RUMDEED: Increase CUBA_MAXEVAL or try another CUBA_METHOD'
     else
       nrCuba_inaccurate = nrCuba_inaccurate + 1
       print '(a)', 'RUMDEED: WARNING Cuba did not reach the requested accuracy'
@@ -152,7 +161,7 @@ contains
     print *, 'integral(1)*epsrel = ', integral(1)*cuba_epsrel
     print *, 'prob(1) = ', prob(1)
     call Flush_Data()
-    if (status == cuba_invalid) error stop 1
+    if (status /= cuba_inaccurate) error stop 1
   end subroutine Cuba_Integrate
 
   ! ----------------------------------------------------------------------------
@@ -167,6 +176,8 @@ contains
       Cuba_Status = cuba_invalid
     else if (fail == 0) then
       Cuba_Status = cuba_ok
+    else if (error_out > max(abs(integral), unusable_min_error, 1.05d0*cuba_epsabs)) then
+      Cuba_Status = cuba_unusable
     else if (prob < -998.0d0) then
       ! Divonne ran out of evaluations before its main integration (prob = -999).
       ! The error is then only a guess from the search for the subregions.

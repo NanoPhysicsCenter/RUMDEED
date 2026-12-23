@@ -102,6 +102,15 @@ for method in 1 2 3; do
     failed=1
   fi
 done
+# One emitting square out of 10x10 and too few evaluations to find it: the error is larger than the integral
+flat_row="6 6 6 6 6 6 6 6 6 6"
+flat_rows="$flat_row\\n$flat_row"
+spot="2s/.*/10 10/; 3s/.*/$flat_rows\\n6 6 6 3 6 6 6 6 6 6\\n$flat_rows\\n$flat_rows\\n$flat_rows\\n$flat_row/"
+run_case cuba-large-error   1 "$(add_line 'CUBA_METHOD = 3, CUBA_MINEVAL = 0, CUBA_MAXEVAL = 200'); s/EMISSION_MODE = 10/EMISSION_MODE = 9/; s/V_S = 2.0d3/V_S = 6.0d3/" "$spot"
+if ! grep -q "error in the integration of the emission is larger than the result" "$work_root/cuba-large-error/log"; then
+  echo "FAILED: cuba-large-error did not stop in the integration"
+  failed=1
+fi
 # The first line of a particle data file is the number of particles that follow, here mostly atoms
 run_case particle-data      0 "$(add_line 'COLLISION_MODE = 3, P_ABS = 1.0d-3, WRITE_PARTICLE_DATA_FILE = .TRUE.')" "" "$gas_data"
 data_file="$work_root/particle-data/out/particles-10.dt"

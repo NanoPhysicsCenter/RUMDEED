@@ -126,7 +126,8 @@ CUBA_MINEVAL
 CUBA_MAXEVAL
     Maximum number of integrand evaluations, default 5000000. Suave needs at least 1000. If the requested accuracy is not reached within them, the run
     continues with the best estimate. It prints a warning each time, and the number of such integrations at the end.
-    The run stops with an error if the integral has no valid value, e.g. because the work function is not a number.
+    The run stops with an error if the estimated error is larger than the integral itself and larger than one electron per
+    time step, or if the integral has no valid value, e.g. because the work function is not a number.
 
 .. rubric:: Collisions and background gas
 

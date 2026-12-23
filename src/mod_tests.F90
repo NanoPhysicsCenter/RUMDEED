@@ -2502,6 +2502,11 @@ contains
     call Assert_True(Cuba_Status(100.0d0, 0.0104d0, 0.5d0, 1000, 1) == cuba_ok, 'Cuba status: nearly converged')
     call Assert_True(Cuba_Status(100.0d0, 0.0106d0, 0.5d0, 1000, 1) == cuba_inaccurate, 'Cuba status: not converged')
     call Assert_True(Cuba_Status(100.0d0, 0.0d0, -999.0d0, 1000, 872) == cuba_inaccurate, 'Cuba status: no main integration')
+    call Assert_True(Cuba_Status(100.0d0, 99.0d0, 0.5d0, 1000, 1) == cuba_inaccurate, 'Cuba status: error below the integral')
+    call Assert_True(Cuba_Status(100.0d0, 101.0d0, 0.5d0, 1000, 1) == cuba_unusable, 'Cuba status: error above the integral')
+    call Assert_True(Cuba_Status(100.0d0, 101.0d0, -999.0d0, 1000, 872) == cuba_unusable, &
+                   & 'Cuba status: error above the integral without main integration')
+    call Assert_True(Cuba_Status(0.1d0, 0.9d0, 0.5d0, 1000, 1) == cuba_inaccurate, 'Cuba status: error below one electron')
     call Assert_True(Cuba_Status(100.0d0, 0.0d0, 0.5d0, 1000, -1) == cuba_invalid, 'Cuba status: Cuba error')
     call Assert_True(Cuba_Status(0.0d0, 0.0d0, 0.0d0, 0, 0) == cuba_invalid, 'Cuba status: no evaluations')
 
