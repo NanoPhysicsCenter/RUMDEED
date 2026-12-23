@@ -23,9 +23,9 @@ trap 'rm -rf "$work_root"' EXIT
 failed=0
 
 # run_case <name> <expected exit status> <sed script for tests/input, or "-" for no input file>
-#          [sed script for tests/work]
+#          [sed script for tests/work] [directory with data files to link into the run]
 run_case() {
-  local name=$1 expected=$2 script=$3 work_script=${4:-}
+  local name=$1 expected=$2 script=$3 work_script=${4:-} data_dir=${5:-}
   local dir="$work_root/$name"
   mkdir -p "$dir/pos" "$dir/accel"
   if [ -n "$work_script" ]; then
@@ -35,6 +35,9 @@ run_case() {
   fi
   if [ "$script" != "-" ]; then
     sed -e "$script" "$tests_dir/input" > "$dir/input"
+  fi
+  if [ -n "$data_dir" ]; then
+    ln -s "$data_dir"/*.txt "$dir/"
   fi
   (cd "$dir" && OMP_NUM_THREADS=2 "$binary" > log 2>&1)
   local status=$?
@@ -62,6 +65,9 @@ run_case unknown-keyword    1 "$short_run; s|^/|  NOT_A_KEYWORD = 1,\n/|"
 run_case work-zero-value    1 "$short_run" '3s/.*/0.0/'
 run_case work-zero-size     1 "$short_run" '2s/.*/0 1/'
 run_case disabled-planes    0 "$short_run; s|^/|  PLANES_N = 3,\n  PLANES_Z(1:3) = -1.0d0, 500.0d0, -1.0d0,\n/|"
+# The mesh data supplied for the cylindrical tip must load and run
+run_case cylinder-data      0 "s/EMISSION_MODE = 0/EMISSION_MODE = 11/; s/STEPS = 2000/STEPS = 3/; s/BOX_DIM = 0.0d0, 0.0d0, 1000.0d0/BOX_DIM = 0.0d0, 0.0d0, 4.0d5/" \
+         "" "$tests_dir/../data/Cylinder-CNT"
 
 if [ "$failed" -ne 0 ]; then
   echo "Some input checks FAILED"
