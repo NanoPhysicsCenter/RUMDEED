@@ -287,6 +287,7 @@ contains
     call Test_Planar_Specialized_Acceleration()
     call Test_Planar_Image_Charge_Pairs()
     call Test_Cached_Image_Charge_Pairs()
+    call Test_Torus_Range_Margin()
 
     print *, ''
     call Test_Beeman_Kinematics()
@@ -1987,6 +1988,31 @@ contains
 
     print '(a)', 'Cached image charge pair test finished'
   end subroutine Test_Cached_Image_Charge_Pairs
+
+  !-----------------------------------------------------------------------------
+  ! The margin around the image charge table of the torus must widen the range
+  ! for limits of either sign. All the z-coordinates in the table are positive.
+  subroutine Test_Torus_Range_Margin()
+    use mod_torus, only: Add_Range_Margin
+
+    double precision :: min_val, max_val
+
+    print '(a)', 'Starting torus range margin test'
+
+    min_val = 100.0d0
+    max_val = 120.0d0
+    call Add_Range_Margin(min_val, max_val)
+    call Assert_Close(min_val, 90.0d0, 'Torus range margin: positive minimum')
+    call Assert_Close(max_val, 132.0d0, 'Torus range margin: positive maximum')
+
+    min_val = -20.0d0
+    max_val = -10.0d0
+    call Add_Range_Margin(min_val, max_val)
+    call Assert_Close(min_val, -22.0d0, 'Torus range margin: negative minimum')
+    call Assert_Close(max_val, -9.0d0, 'Torus range margin: negative maximum')
+
+    print '(a)', 'Torus range margin test finished'
+  end subroutine Test_Torus_Range_Margin
 
   ! Position of the image charge used in Test_Cached_Image_Charge_Pairs: the
   ! source at pos inverted in a sphere (the charge is kept at -1).

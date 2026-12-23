@@ -19,7 +19,7 @@ module mod_torus
 
     implicit none
     private
-    public :: Init_Torus, Clean_Up_Torus
+    public :: Init_Torus, Clean_Up_Torus, Add_Range_Margin
 
     ! ----------------------------------------------------------------------------
     ! KD-tree variables
@@ -399,13 +399,10 @@ subroutine Create_KD_Tree()
       end if
     end do
 
-    ! Multiply min and max positions by 1.10 to have some margin
-    image_max_x = image_max_x * 1.10d0
-    image_min_x = image_min_x * 1.10d0
-    image_max_y = image_max_y * 1.10d0
-    image_min_y = image_min_y * 1.10d0
-    image_max_z = image_max_z * 1.10d0
-    image_min_z = image_min_z * 1.10d0
+    ! Add some margin around the tabulated positions
+    call Add_Range_Margin(image_min_x, image_max_x)
+    call Add_Range_Margin(image_min_y, image_max_y)
+    call Add_Range_Margin(image_min_z, image_max_z)
 
     ! Close the file
     close(unit=ud_imagedata, iostat=IFAIL, status='keep')
@@ -419,6 +416,17 @@ subroutine Create_KD_Tree()
       error stop 1
     end if
 end subroutine Create_KD_Tree
+
+!-------------------------------------------!
+! Widen the range [min_val, max_val] by 10% of the magnitude of each limit.
+! Simply multiplying the limits by 1.10 would move a positive minimum (the
+! z-coordinates) up into the range instead of down.
+pure subroutine Add_Range_Margin(min_val, max_val)
+    double precision, intent(inout) :: min_val, max_val
+
+    min_val = min_val - 0.10d0*abs(min_val)
+    max_val = max_val + 0.10d0*abs(max_val)
+end subroutine Add_Range_Margin
 
 !-------------------------------------------!
 ! Output field along a curve on top of the looped cnt
