@@ -154,10 +154,14 @@ subroutine Do_Discrete_Recombination_ots(step,nrRecombinations)
   ! Logicals
   logical                           ::  coll_happens, recombined
   ! Misc
+  integer                           ::  nr_loop ! Number of particles when the loop starts
   integer                           ::  i, j
 
   nrRecombinations = 0
 
+  ! The loop adds particles. The threads must agree on the number of iterations,
+  ! so it cannot be read from nrPart, which has changed when a thread starts late.
+  nr_loop = nrPart
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(i,j,elec_cur_pos, elec_cur_vel, elec_cur_acc, elec_next_pos, rel_pos, cur_dist2) &
   !$OMP& PRIVATE(ion_cur_pos, atom_cur_pos, atom_cur_vel) &
@@ -168,10 +172,11 @@ subroutine Do_Discrete_Recombination_ots(step,nrRecombinations)
   !$OMP& SHARED(particles_cur_pos, particles_mask, particles_step, particles_cur_vel, particles_cur_accel) &
   !$OMP& SHARED(step, time_step, particles_emitter, n_d) &
   !$OMP& SHARED(particles_cur_energy, particles_recom_cross_rad, collision_mode) &
+  !$OMP& SHARED(nr_loop) &
   !$OMP& REDUCTION(+:nrRecombinations)
 
   ! Cycle through all ions
-  ion: do i = 1, nrPart
+  ion: do i = 1, nr_loop
     if ((particles_species(i) /= species_ion) .or. (particles_mask(i) .eqv. .false.)) cycle ion
     ! Ion lifetime is enforced for all collision modes by Remove_Expired_Ions,
     ! which Do_Electron_Atom_Collisions calls before dispatching; expired ions
@@ -605,6 +610,7 @@ subroutine Do_Continuous_Ionization_ots(step,nrCollisions,nrIonizations)
   double precision                  ::  E1, E2, collE, ejecE, inSpeed, outSpeed, newSpeed
   double precision                  ::  cross_tot, cross_ion, mean_path
   ! Misc
+  integer                           ::  nr_loop ! Number of particles when the loop starts
   integer                           ::  i
   double precision                  ::  rnd, alpha
 
@@ -612,6 +618,9 @@ subroutine Do_Continuous_Ionization_ots(step,nrCollisions,nrIonizations)
   nrIonizations = 0
 
   if (nrElec == 0) return
+  ! The loop adds particles. The threads must agree on the number of iterations,
+  ! so it cannot be read from nrPart, which has changed when a thread starts late.
+  nr_loop = nrPart
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(i,elec_cur_pos,elec_prev_pos,elec_cur_vel,direct_vec,ejec_elec_pos,ejec_elec_vel,ion_pos,ion_vel) &
   !$OMP& PRIVATE(elec_energy,elec_cur_path,elec_cur_speed,newID,ionID,newSlot,E1,E2,collE,ejecE,inSpeed,outSpeed,newSpeed) &
@@ -620,9 +629,10 @@ subroutine Do_Continuous_Ionization_ots(step,nrCollisions,nrIonizations)
   !$OMP& SHARED(particles_cur_pos,particles_prev_pos,particles_cur_vel) &
   !$OMP& SHARED(particles_cur_energy,particles_ion_cross_sec,particles_tot_cross_sec,nrID,step) &
   !$OMP& SHARED(n_d,ion_life_time,particles_emitter,emitters_dim) &
+  !$OMP& SHARED(nr_loop) &
   !$OMP& REDUCTION(+:nrIonizations,nrCollisions)
 
-  elec: do i=1,nrPart
+  elec: do i=1,nr_loop
 
     if ((particles_species(i) /= species_elec) .or. (particles_mask(i) .eqv. .false.)) cycle elec
 
@@ -752,6 +762,7 @@ subroutine Do_Continuous_Ionization_tts(step,nrCollisions,nrIonizations)
   double precision                  ::  E1, E2, collE, ejecE, inSpeed, outSpeed, newSpeed
   double precision                  ::  cross_tot, cross_ion, mean_path
   ! Misc
+  integer                           ::  nr_loop ! Number of particles when the loop starts
   integer                           ::  i, k
   double precision                  ::  rnd, alpha
 
@@ -759,6 +770,9 @@ subroutine Do_Continuous_Ionization_tts(step,nrCollisions,nrIonizations)
   nrIonizations = 0
 
   if (nrElec == 0) return
+  ! The loop adds particles. The threads must agree on the number of iterations,
+  ! so it cannot be read from nrElec, which has changed when a thread starts late.
+  nr_loop = nrElec
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(k,i,elec_cur_pos,elec_prev_pos,elec_cur_vel,direct_vec,ejec_elec_pos,ejec_elec_vel,ion_pos,ion_vel) &
   !$OMP& PRIVATE(elec_energy,elec_cur_path,elec_cur_speed,newID,ionID,newSlot,E1,E2,collE,ejecE,inSpeed,outSpeed,newSpeed) &
@@ -767,9 +781,10 @@ subroutine Do_Continuous_Ionization_tts(step,nrCollisions,nrIonizations)
   !$OMP& SHARED(particles_cur_pos,particles_prev_pos,particles_cur_vel) &
   !$OMP& SHARED(particles_cur_energy,particles_ion_cross_sec,particles_tot_cross_sec,nrID,step) &
   !$OMP& SHARED(n_d,ion_life_time,particles_emitter,emitters_dim) &
+  !$OMP& SHARED(nr_loop) &
   !$OMP& REDUCTION(+:nrIonizations,nrCollisions)
 
-  elec: do k=1,nrElec
+  elec: do k=1,nr_loop
     i = particles_elec_pointer(k)
 
     if (particles_mask(i) .eqv. .false.) cycle elec
@@ -904,12 +919,16 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
   complex(8)                        ::  root1,root2,root3,root4
   integer                           ::  code
   ! Misc
+  integer                           ::  nr_loop ! Number of particles when the loop starts
   integer                           ::  i,j
   double precision                  ::  rnd
 
   nrIonizations = 0
 
   if (nrElec == 0) return
+  ! The loop adds particles. The threads must agree on the number of iterations,
+  ! so it cannot be read from nrPart, which has changed when a thread starts late.
+  nr_loop = nrPart
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(i,j,atom_cur_pos,elec_cur_pos,elec_next_pos,elec_cur_vel,elec_cur_acc) &
   !$OMP& PRIVATE(ejec_elec_pos,ejec_elec_vel,ion_pos,ion_vel,relative_pos,direct_vec) &
@@ -919,10 +938,11 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
   !$OMP& SHARED(nrPart,step,time_step,nrID,ion_life_time,particles_emitter,particles_step) &
   !$OMP& SHARED(particles_species,particles_mask,particles_cur_pos,particles_cur_vel,particles_cur_accel) &
   !$OMP& SHARED(particles_cur_energy, particles_ion_cross_rad) &
+  !$OMP& SHARED(nr_loop) &
   !$OMP& REDUCTION(+:nrIonizations)
 
   ! Cycle through all atoms
-  atom: do i = 1,nrPart
+  atom: do i = 1,nr_loop
     if ((particles_species(i) /= species_atom) .or. (particles_mask(i) .eqv. .false.)) cycle atom
 
     atom_cur_pos = particles_cur_pos(:,i)
