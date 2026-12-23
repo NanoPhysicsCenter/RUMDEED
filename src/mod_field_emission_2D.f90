@@ -20,7 +20,6 @@ module mod_field_emission_2D
   integer, dimension(:), allocatable :: nrEmitted_emitters
   integer                            :: posInit
   integer                            :: nrEmitted
-  double precision                   :: res_s ! residual
 
   ! ----------------------------------------------------------------------------
   ! Constants for field emission
@@ -63,6 +62,11 @@ contains
   subroutine Init_Field_Emission_2D()
     ! Allocate the number of emitters
     allocate(nrEmitted_emitters(1:nrEmit))
+
+    ! Counters. nrEmitted is a running total over the whole run
+    posInit = 0
+    nrEmitted = 0
+    nrEmitted_emitters = 0
 
     ! Function that checks the boundary conditions for the System
     ptr_Check_Boundary => Check_Boundary_Planar

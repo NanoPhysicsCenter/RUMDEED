@@ -319,6 +319,9 @@ contains
     call Test_Ring_Emitter()
 
     print *, ''
+    call Test_Emission_Counters()
+
+    print *, ''
     call Test_Tip_System()
 
 #if defined(_OPENMP)
@@ -2797,6 +2800,103 @@ contains
 
     print '(a)', 'Ring emitter test finished'
   end subroutine Test_Ring_Emitter
+
+  !-----------------------------------------------------------------------------
+  ! The planar field emission modules 2 and 5-8 must start counting from zero
+  ! when they are initialized. The memory of a new process is usually zero, which
+  ! hides a missing initialization, so start each module several times.
+  subroutine Test_Emission_Counters()
+    use mod_field_emission, only: Init_Field_Emission, Clean_Up_Field_Emission
+    use mod_field_emission_2D, only: Init_Field_Emission_2D, Clean_Up_Field_Emission_2D
+    integer, parameter               :: N_starts = 8
+    double precision, dimension(1:3) :: dim_save, pos_save
+    integer                          :: i, k, mode_save, type_save, delay_save
+    integer                          :: ud_emit_save, ud_debug_save, IFAIL
+    integer                          :: step, emitted, total, supply, supply_first
+    double precision                 :: time, F_avg(1:3)
+    logical                          :: did_emit, total_ok, supply_ok, read_ok
+    character(len=16)                :: label
+
+    print '(a)', 'Starting emission counter test'
+
+    dim_save = emitters_dim(:, 1)
+    pos_save = emitters_pos(:, 1)
+    type_save = emitters_type(1)
+    delay_save = emitters_delay(1)
+    mode_save = EMISSION_MODE
+    ud_emit_save = ud_emit
+    ud_debug_save = ud_debug
+
+    call Seed_RNG_Deterministic()
+
+    do k = 1, 2
+      did_emit = .false.
+      total_ok = .true.
+      supply_ok = .true.
+      read_ok = .true.
+      supply_first = 0
+
+      do i = 1, N_starts
+        ! Fields where both modules emit: 2 V/nm and 20 V/nm
+        call Setup_Test_System(1000.0d0*length_scale, 0.25d-15, 10, merge(2.0d3, 2.0d4, k == 1), .true., 0)
+        nrEmit = 1
+        emitters_pos(:, 1) = (/ -50.0d0, -50.0d0, 0.0d0 /) * length_scale
+        emitters_dim(:, 1) = (/ 100.0d0, 100.0d0, 0.0d0 /) * length_scale
+        emitters_type(1) = EMIT_RECTANGLE
+        emitters_delay(1) = 0
+
+        ! Catch what the module writes to emitted.dt and debug.dt
+        open(newunit=ud_emit, status='scratch', action='readwrite')
+        open(newunit=ud_debug, status='scratch', action='readwrite')
+
+        if (k == 1) then
+          EMISSION_MODE = EMISSION_FIELD
+          call Init_Field_Emission()
+          call ptr_Do_Emission(1)
+          call Clean_Up_Field_Emission()
+        else
+          EMISSION_MODE = EMISSION_FIELD_2D_2DEG_C
+          call Init_Field_Emission_2D()
+          call ptr_Do_Emission(1)
+          call Clean_Up_Field_Emission_2D()
+        end if
+
+        rewind(ud_emit)
+        read(ud_emit, *, iostat=IFAIL) time, step, emitted, total
+        if (IFAIL /= 0) read_ok = .false.
+        rewind(ud_debug)
+        read(ud_debug, *, iostat=IFAIL) step, F_avg, supply
+        if (IFAIL /= 0) read_ok = .false.
+        close(ud_emit)
+        close(ud_debug)
+        if (read_ok .eqv. .false.) exit
+
+        ! After one step the total is what was emitted in that step. The supply
+        ! of an empty system is the same in every start.
+        if (i == 1) supply_first = supply
+        if (emitted > 0) did_emit = .true.
+        if (total /= emitted) total_ok = .false.
+        if (supply /= supply_first) supply_ok = .false.
+      end do
+
+      label = merge('Mode 2', 'Mode 5', k == 1)
+      call Assert_True(read_ok .and. did_emit, trim(label)//' counters: electrons are emitted')
+      call Assert_True(read_ok .and. total_ok, trim(label)//' counters: the total starts from zero')
+      if (k == 1) then ! Modes 5-8 have no residual
+        call Assert_True(read_ok .and. supply_ok, trim(label)//' counters: no residual from an earlier start')
+      end if
+    end do
+
+    ud_emit = ud_emit_save
+    ud_debug = ud_debug_save
+    EMISSION_MODE = mode_save
+    emitters_dim(:, 1) = dim_save
+    emitters_pos(:, 1) = pos_save
+    emitters_type(1) = type_save
+    emitters_delay(1) = delay_save
+
+    print '(a)', 'Emission counter test finished'
+  end subroutine Test_Emission_Counters
 
   ! Work function for Test_Ring_Emitter: 2 eV on the ring and 4 eV elsewhere
   double precision function Ring_Work_Fun_Test(pos, emit, sec)
