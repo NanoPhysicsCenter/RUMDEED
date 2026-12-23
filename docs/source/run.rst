@@ -329,4 +329,21 @@ inside the folder:
 
 Output files will be placed in a folder called out and are described in :ref:`output`.
 
+Stopping a run early
+++++++++++++++++++++
+
+A run stops in order when it receives the signal SIGINT (Ctrl+C) or SIGUSR1: it finishes the current time step, writes the
+remaining output files and ends with exit status 0. The last lines of the program output give the signal and the time step.
+
+Slurm can send SIGUSR1 before the time limit of a job is reached. In the job script below it is sent about 120 seconds
+before the end. Start the program with ``srun``, because Slurm sends the signal to the job steps and not to
+programs that the script starts directly. Choose a time that is longer than one time step of the simulation.
+
+.. code-block:: bash
+
+   #SBATCH --time=02:00:00
+   #SBATCH --signal=USR1@120
+
+   srun ./RUMDEED.out
+
 .. index:: Collisions, N₂, input, work, work function, time_step, time step, box_dim, steps, emission_mode, nremit
