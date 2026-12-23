@@ -282,8 +282,11 @@ module mod_global
   integer :: nrIon_remove ! Number of ion's to be removed
   integer :: nrAtom_remove ! Number of atoms to be removed
 
-  ! Number of particles Add_Particle refused because the system was full
-  ! (nrPart at MAX_PARTICLES). Reported at the end of the run.
+  ! The system is full with this many particles. Only the tests change it.
+  integer :: nrPart_max = MAX_PARTICLES
+
+  ! Number of particles refused because the system was full (nrPart at
+  ! nrPart_max). Reported at the end of the run.
   integer :: nrPart_dropped
 
   ! Counters for the diagnostics that fire on the hot paths (per particle or

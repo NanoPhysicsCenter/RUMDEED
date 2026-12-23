@@ -224,6 +224,7 @@ contains
 
     ! Emission variables
     integer                          :: i, sec, nrElecEmit, IFAIL
+    logical                          :: added ! False if the system is full
     double precision                 :: rnd, D_f, F, Df_avg
     double precision, dimension(1:3) :: par_pos, par_vel
 
@@ -246,7 +247,8 @@ contains
       rnd = w_theta_xy(par_pos, emit, sec) ! Get the section
 
       ! Add a particle to the system
-      call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec)
+      call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec, added=added)
+      if (added .eqv. .false.) cycle
       ! Recompute field after adding particle
       if (use_polarso .eqv. .true.) then
         call PL_Update_Field(nrPart)
@@ -280,6 +282,7 @@ contains
     double precision                 :: D_f, Df_avg, F, rnd
     integer                          :: s, sec, IFAIL
     integer                          :: nrElecEmit
+    logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_pos, par_vel
 
     ! Batched Metropolis-Hastings results (used when mh_batch is .true.)
@@ -378,7 +381,8 @@ contains
         !!$OMP CRITICAL(EMIT_PAR)
 
           ! Add a particle to the system
-          call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec)
+          call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec, added=added)
+          if (added .eqv. .false.) cycle
           ! Recompute field after adding particle
           if (use_polarso .eqv. .true.) then
             call PL_Update_Field(nrPart)
@@ -418,6 +422,7 @@ contains
     double precision                 :: D_f, Df_avg, F, rnd
     integer                          :: s, sec, IFAIL
     integer                          :: nrElecEmit
+    logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_pos, par_vel
 
     ! print *, 'Do_Field_Emission_Planar_ring'
@@ -492,7 +497,8 @@ contains
         !!$OMP CRITICAL(EMIT_PAR)
 
           ! Add a particle to the system
-          call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec)
+          call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec, added=added)
+          if (added .eqv. .false.) cycle
 
           ! Recompute field after adding particle
           if (use_polarso .eqv. .true.) then

@@ -134,6 +134,7 @@ module mod_manual_emission
 
   subroutine Do_Manual_Emission(step)
     integer, intent(in)              :: step
+    logical                          :: added ! False if the system is full
     integer                          :: i, u, v, IFAIL, species
     integer                          :: Manual_Num_per
     double precision                 :: cur_time
@@ -187,7 +188,8 @@ module mod_manual_emission
           per_pos(2) = par_pos(2) + u*(box_dim(2) + 0.0d0)
           per_pos(3) = par_pos(3)
 
-          call Add_Particle(per_pos, par_vel, species, step, 1, -1, 1)
+          call Add_Particle(per_pos, par_vel, species, step, 1, -1, 1, added=added)
+          if (added .eqv. .false.) cycle
           nrEmitted_emitters(1) = nrEmitted_emitters(1) + 1
           nrElecEmitAll = nrElecEmitAll + 1
           print *, 'Adding particle at ', per_pos/length_scale

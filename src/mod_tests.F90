@@ -252,6 +252,7 @@ contains
     print *, ''
     call Test_Collision_Records()
     call Test_Collision_Removals()
+    call Test_Particle_Limit_Collisions()
 
     print *, ''
     call Test_oGTF()
@@ -324,6 +325,7 @@ contains
 
     print *, ''
     call Test_Emission_Counters()
+    call Test_Particle_Limit_Emission()
 
     print *, ''
     call Test_Tip_System()
@@ -2979,6 +2981,116 @@ contains
   end subroutine Test_Collision_Records
 
   !-----------------------------------------------------------------------------
+  ! An ionization adds an electron and an ion. If only one of them fits into the
+  ! system nothing at all may happen: no new particle, no record, and the
+  ! electron and the atom stay as they were. With room for both it goes ahead.
+  subroutine Test_Particle_Limit_Collisions()
+    use mod_collisions, only: Do_Continuous_Ionization_ots, Do_Continuous_Ionization_tts, &
+                            & Do_Discrete_Ionization_ots, Do_Discrete_Ionization_tts, &
+                            & Update_Collision_Data, cross_tot_energy, cross_tot_data, cross_ion_energy, cross_ion_data
+    character(len=24), dimension(1:4), parameter :: names = [character(len=24) :: 'Continuous ionization', &
+      & 'Continuous ionization 2t', 'Discrete ionization', 'Discrete ionization 2t']
+    integer, parameter                       :: step = 10
+    double precision, dimension(1:2), target :: energies, cross_sections
+    double precision, dimension(:), contiguous, pointer :: tot_energy_save, tot_data_save, ion_energy_save, ion_data_save
+    double precision, dimension(1:3)         :: pos, vel, dim_save
+    double precision                         :: n_d_save
+    integer                                  :: k, room, ud_ion_save, mode_save, dropped_save, id_before, file_size
+    integer                                  :: n_coll, n_events
+    logical                                  :: added
+
+    print '(a)', 'Starting particle limit test for the collisions'
+
+    tot_energy_save => cross_tot_energy
+    tot_data_save => cross_tot_data
+    ion_energy_save => cross_ion_energy
+    ion_data_save => cross_ion_data
+    dim_save = emitters_dim(:, 1)
+    n_d_save = n_d
+    mode_save = collision_mode
+    dropped_save = nrPart_dropped
+    ud_ion_save = ud_ionization_data
+
+    ! Every collision ionizes, with a cross section radius of about 6 nm
+    energies = (/ 0.0d0, 5000.0d0 /)
+    cross_sections = 1.0d4
+    cross_tot_energy => energies
+    cross_tot_data => cross_sections
+    cross_ion_energy => energies
+    cross_ion_data => cross_sections
+    call Seed_RNG_Deterministic()
+
+    do k = 1, size(names)
+      do room = 1, 2
+        call Setup_Test_System(1000.0d0*length_scale, 0.25d-15, 100, 2.0d3, .true., 0)
+        emitters_dim(:, 1) = 100.0d0*length_scale
+        n_d = 1.0d30 ! The mean free path is much shorter than one step
+        collision_mode = merge(4, 2, k >= 3)
+        nrPart_dropped = 0
+
+        pos = (/ 11.0d0, 0.0d0, 500.0d0 /)*length_scale
+        vel = 0.0d0
+        call Add_Particle(pos, vel, species_atom, 1, ion_emitter, -1)
+        pos = (/ 10.0d0, 0.0d0, 500.0d0 /)*length_scale
+        vel(3) = sqrt(2.0d0*q_0*50.0d0/m_0) ! 50 eV
+        call Add_Particle(pos, vel, species_elec, 5, 1, -1, added=added)
+        call Update_Collision_Data(2)
+        nrPart_max = nrPart + room
+        id_before = nrID
+
+        open(newunit=ud_ionization_data, status='scratch', action='readwrite', access='stream')
+        n_coll = 0
+        n_events = 0
+        select case (k)
+        case (1)
+          call Do_Continuous_Ionization_ots(step, n_coll, n_events)
+        case (2)
+          call Do_Continuous_Ionization_tts(step, n_coll, n_events)
+        case (3)
+          call Do_Discrete_Ionization_ots(step, n_events)
+        case default
+          call Do_Discrete_Ionization_tts(step, n_events)
+        end select
+        flush(ud_ionization_data)
+        inquire(unit=ud_ionization_data, size=file_size)
+        close(ud_ionization_data)
+
+        if (room == 1) then
+          call Assert_True((n_events == 0) .and. (n_coll == 0) .and. (file_size == 0), &
+                         & trim(names(k))//' limit: no event without room for both particles')
+          call Assert_True((nrPart == 2) .and. (nrID == id_before) .and. (nrPart_dropped == 2), &
+                         & trim(names(k))//' limit: both particles are refused')
+          call Assert_True(all(particles_mask(1:2)) .and. all(particles_cur_vel(:, 2) == vel), &
+                         & trim(names(k))//' limit: the electron and the atom do not change')
+        else
+          call Assert_True(added .and. (n_events == 1) .and. (nrPart == 4) .and. (nrIon == 1) .and. (nrPart_dropped == 0), &
+                         & trim(names(k))//' limit: the last two places are used')
+        end if
+      end do
+    end do
+
+    ! Now the system is full
+    id_before = nrID
+    call Add_Particle(pos, vel, species_elec, step, 1, -1, added=added)
+    call Assert_True((added .eqv. .false.) .and. (nrPart == 4) .and. (nrID == id_before) .and. (nrPart_dropped == 1), &
+                   & 'Particle limit: a full system refuses a particle')
+
+    nrPart_max = MAX_PARTICLES
+    nrPart_dropped = dropped_save
+    cross_tot_energy => tot_energy_save
+    cross_tot_data => tot_data_save
+    cross_ion_energy => ion_energy_save
+    cross_ion_data => ion_data_save
+    emitters_dim(:, 1) = dim_save
+    collision_mode = mode_save
+    ud_ionization_data = ud_ion_save
+    call Setup_Test_System(1000.0d0*length_scale, 0.25d-15, 100, 2.0d3, .true., 0)
+    n_d = n_d_save
+
+    print '(a)', 'Particle limit test for the collisions finished'
+  end subroutine Test_Particle_Limit_Collisions
+
+  !-----------------------------------------------------------------------------
   ! The end of a time step as in the main loop: an electron leaves the system and
   ! another one ionizes an atom in the same step. Both must be gone and counted
   ! when the step ends, and the next step must start counting from zero.
@@ -3173,6 +3285,106 @@ contains
 
     print '(a)', 'Emission counter test finished'
   end subroutine Test_Emission_Counters
+
+  !-----------------------------------------------------------------------------
+  ! Particles refused by a full system must not be counted as emitted. The
+  ! system has room for three electrons and each mode wants to emit more.
+  subroutine Test_Particle_Limit_Emission()
+    use mod_field_emission, only: Init_Field_Emission, Clean_Up_Field_Emission
+    use mod_field_emission_2D, only: Init_Field_Emission_2D, Clean_Up_Field_Emission_2D
+    use mod_field_emission_v2, only: Init_Field_Emission_v2, Clean_Up_Field_Emission_v2
+    integer, parameter               :: n_room = 3
+    double precision, dimension(1:3) :: dim_save, pos_save
+    integer                          :: k, mode_save, type_save, delay_save, dropped_save
+    integer                          :: ud_emit_save, ud_debug_save, ud_field_save, IFAIL
+    integer                          :: step, emitted, total, from_emitter
+    double precision                 :: time
+    character(len=16)                :: label
+
+    print '(a)', 'Starting particle limit test for the emission'
+
+    dim_save = emitters_dim(:, 1)
+    pos_save = emitters_pos(:, 1)
+    type_save = emitters_type(1)
+    delay_save = emitters_delay(1)
+    mode_save = EMISSION_MODE
+    dropped_save = nrPart_dropped
+    ud_emit_save = ud_emit
+    ud_debug_save = ud_debug
+    ud_field_save = ud_field
+
+    call Seed_RNG_Deterministic()
+
+    do k = 1, 3
+      ! 20 V/nm
+      call Setup_Test_System(1000.0d0*length_scale, 0.25d-15, 10, 2.0d4, .true., 0)
+      nrEmit = 1
+      emitters_pos(:, 1) = (/ -50.0d0, -50.0d0, 0.0d0 /) * length_scale
+      emitters_dim(:, 1) = (/ 100.0d0, 100.0d0, 0.0d0 /) * length_scale
+      emitters_type(1) = EMIT_RECTANGLE
+      emitters_delay(1) = 0
+      nrPart_dropped = 0
+      nrPart_max = n_room
+
+      open(newunit=ud_emit, status='scratch', action='readwrite')
+      open(newunit=ud_debug, status='scratch', action='readwrite')
+      open(newunit=ud_field, status='scratch', action='readwrite')
+
+      select case (k)
+      case (1)
+        label = 'Mode 2'
+        EMISSION_MODE = EMISSION_FIELD
+        call Init_Field_Emission()
+        call ptr_Do_Emission(1)
+        call Clean_Up_Field_Emission()
+      case (2)
+        label = 'Mode 5'
+        EMISSION_MODE = EMISSION_FIELD_2D_2DEG_C
+        call Init_Field_Emission_2D()
+        call ptr_Do_Emission(1)
+        call Clean_Up_Field_Emission_2D()
+      case default
+        label = 'Mode 10'
+        EMISSION_MODE = EMISSION_FIELD_V2
+        call Init_Field_Emission_v2()
+        call ptr_Do_Emission(1)
+        call Clean_Up_Field_Emission_v2()
+      end select
+
+      ! The columns are the same, but modes 2 and 5 have one more
+      rewind(ud_emit)
+      emitted = -1
+      total = -1
+      from_emitter = -1
+      if (k <= 2) then
+        read(ud_emit, *, iostat=IFAIL) time, step, emitted, total, total, from_emitter
+      else
+        read(ud_emit, *, iostat=IFAIL) time, step, emitted, total, from_emitter
+      end if
+      close(ud_emit)
+      close(ud_debug)
+      close(ud_field)
+
+      call Assert_True((nrPart_dropped > 0) .and. (nrPart == n_room) .and. (nrElec == n_room), &
+                     & trim(label)//' limit: the system is full')
+      call Assert_True((IFAIL == 0) .and. (emitted == n_room) .and. (total == n_room) .and. (from_emitter == n_room), &
+                     & trim(label)//' limit: refused electrons are not counted as emitted')
+    end do
+
+    nrPart_max = MAX_PARTICLES
+    nrPart_dropped = dropped_save
+    emitters_dim(:, 1) = dim_save
+    emitters_pos(:, 1) = pos_save
+    emitters_type(1) = type_save
+    emitters_delay(1) = delay_save
+    EMISSION_MODE = mode_save
+    ud_emit = ud_emit_save
+    ud_debug = ud_debug_save
+    ud_field = ud_field_save
+    call Setup_Test_System(1000.0d0*length_scale, 0.25d-15, 100, 2.0d3, .true., 0)
+
+    print '(a)', 'Particle limit test for the emission finished'
+  end subroutine Test_Particle_Limit_Emission
 
   ! Work function for Test_Ring_Emitter: 2 eV on the ring and 4 eV elsewhere
   double precision function Ring_Work_Fun_Test(pos, emit, sec)

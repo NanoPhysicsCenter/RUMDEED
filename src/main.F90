@@ -281,7 +281,7 @@ program RUMDEED
   ! run hit MAX_PARTICLES and the emission statistics are missing particles.
   if (nrPart_dropped > 0) then
     print '(a, i0, a)', 'RUMDEED: WARNING ', nrPart_dropped, &
-        & ' particles were dropped because MAX_PARTICLES was reached'
+        & ' particles were dropped because MAX_PARTICLES was reached. They are not in the output files'
   end if
 
   ! The diagnostics that fire per particle or per integrand evaluation are only

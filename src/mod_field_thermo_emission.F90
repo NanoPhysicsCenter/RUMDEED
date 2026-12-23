@@ -142,6 +142,7 @@ subroutine Init_Field_Thermo_Emission()
 
     ! Emission variables
     integer                          :: i, sec, nrElecEmit, IFAIL
+    logical                          :: added ! False if the system is full
     double precision                 :: rnd, df_avg
     !double precision                 :: D_f, F
     double precision, dimension(1:3) :: par_pos, par_vel
@@ -178,7 +179,8 @@ subroutine Init_Field_Thermo_Emission()
       rnd = w_theta_xy(par_pos, emit, sec) ! Get the section
 
       ! Add a particle to the system
-      call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec)
+      call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec, added=added)
+      if (added .eqv. .false.) cycle
 
       nrElecEmit = nrElecEmit + 1
       nrEmitted_emitters(emit) = nrEmitted_emitters(emit) + 1
