@@ -294,6 +294,7 @@ module mod_global
   integer(kind=8) :: nrSection_clamped    ! Section index clamped to 1:MAX_SECTIONS by Add_Particle
   integer(kind=8) :: nrEmit_index_invalid ! Emitter index outside 1:MAX_EMITTERS in Mark_Particles_Remove
   integer(kind=8) :: nrFN_l_clamped       ! Fowler-Nordheim l > 1 clamped to 1 in t_y/v_y
+  integer(kind=8) :: nrCuba_inaccurate    ! Integrations that missed the accuracy goal, in Cuba_Integrate
   ! 1 once the first l > 1 clamp error was printed live (the t_y/v_y clamp sites in the emission
   ! modules), else 0. An integer, not a logical: ifx 2026.1 miscompiles ATOMIC CAPTURE on a
   ! LOGICAL (the captured value is wrong even on one thread).

@@ -25,10 +25,31 @@ module mod_cuba_integration
   implicit none
 
   private
+
+  integer, parameter :: ndim_max = 2
   public :: Cuba_Integrate
+  public :: Cuba_Call, Cuba_Status ! For the unit tests, use Cuba_Integrate elsewhere
+
+  ! The state of an integration result, from Cuba_Status
+  integer, parameter, public :: cuba_ok = 0         ! The accuracy goal was met, or nearly met
+  integer, parameter, public :: cuba_inaccurate = 1 ! An estimate that missed the accuracy goal
+  integer, parameter, public :: cuba_invalid = 2    ! Not a result at all
+  integer, parameter, public :: cuba_unusable = 3   ! The error is larger than the result
+
+  ! An error below this many electrons per time step never stops the program,
+  ! however small the integral is.
+  double precision, parameter :: unusable_min_error = 1.0d0
+
+  ! An integrand returns this to Cuba to abort the integration. Cuba then gives fail = -99.
+  integer(c_int), parameter :: cuba_abort = -999
+
+  ! The integrand of the integration in progress, called by Checked_Integrand
+  procedure(integer(c_int)), pointer :: ptr_integrand => null()
+  ! Where the integrand was not finite, in the coordinates of the unit square
+  double precision, dimension(1:ndim_max) :: bad_point = 0.0d0
 
   ! Common Cuba arguments
-  integer(c_int), parameter :: ndim = 2  ! Number of dimensions (emitter surfaces)
+  integer(c_int), parameter :: ndim = ndim_max ! Number of dimensions (emitter surfaces)
   integer(c_int), parameter :: ncomp = 1 ! Number of components in the integrand
   integer(c_int), parameter :: flags = 4 ! Bits 0-1: verbosity level 0.
                                   ! Bit 2 (Suave only): use only the last (largest)
@@ -38,7 +59,10 @@ module mod_cuba_integration
   integer(c_int), parameter   :: spin = -1 ! No spinning cores
 
   ! Suave specific
-  integer(c_int), parameter   :: nnew = 1000 ! Number of integrand evaluations in each subdivision
+  ! Number of integrand evaluations in each subdivision, and in the first pass.
+  ! Suave prepares its quasi-random points for cuba_maxeval evaluations, so a
+  ! smaller cuba_maxeval gives points outside of the unit square.
+  integer(c_int), parameter, public :: cuba_suave_nnew = 1000
   integer(c_int), parameter   :: nmin = 2    ! Minimum number of samples a former pass must contribute
                                              ! to a subregion to be considered in the region's compound
                                              ! integral value.
@@ -92,6 +116,11 @@ contains
   !            form with the extra nvec argument).
   ! nvec:      Maximum number of points handed to the integrand per call.
   ! userdata:  Passed through to the integrand (the emitter or section number).
+  !
+  ! The program stops if there is no valid result, or if the error is larger than
+  ! the result, so callers can use the integral and divide by neval. If only the
+  ! accuracy goal was missed they get
+  ! the best estimate, with a warning here and a count at the end of the run.
   subroutine Cuba_Integrate(integrand, nvec, userdata, integral, error_out, prob, nregions, neval, fail)
     integer(c_int), external :: integrand
     integer, intent(in)  :: nvec
@@ -101,8 +130,106 @@ contains
     double precision, dimension(1:ncomp), intent(out) :: prob      ! The chi-square probability
     integer, intent(out) :: nregions ! The actual number of subregions needed
     integer, intent(out) :: neval    ! The actual number of integrand evaluations needed
-    integer, intent(out) :: fail     ! 0 = success, -1 = dimension out of range,
-                                     ! > 0 = accuracy goal not met
+    integer, intent(out) :: fail     ! 0 = success, > 0 = accuracy goal not met
+    integer              :: status
+
+    call Cuba_Call(integrand, nvec, userdata, integral, error_out, prob, nregions, neval, fail)
+    status = Cuba_Status(integral(1), error_out(1), prob(1), neval, fail)
+    if (status == cuba_ok) return
+
+    if (status == cuba_invalid) then
+      print '(a)', 'RUMDEED: ERROR the integration of the emission has no valid result. ABORTING'
+      if (fail == -99) then
+        print '(a, 2es12.4)', 'RUMDEED: The emission is NaN or infinite at this point of the unit square: ', bad_point
+        print '(a)', 'RUMDEED: Check the work function and the electric field there'
+      end if
+    else if (status == cuba_unusable) then
+      print '(a)', 'RUMDEED: ERROR the error in the integration of the emission is larger than the result. ABORTING'
+      print '(a)', 'RUMDEED: Increase CUBA_MAXEVAL or try another CUBA_METHOD'
+    else
+      nrCuba_inaccurate = nrCuba_inaccurate + 1
+      print '(a)', 'RUMDEED: WARNING Cuba did not reach the requested accuracy'
+    end if
+    print *, 'method = ', cuba_method
+    print *, 'fail = ', fail
+    print *, 'userdata = ', userdata
+    print *, 'nregions = ', nregions
+    print *, 'neval = ', neval, ' max is ', cuba_maxeval
+    print *, 'integral(1) = ', integral(1)
+    print *, 'error(1) = ', error_out(1)
+    print *, 'epsabs = ', cuba_epsabs
+    print *, 'integral(1)*epsrel = ', integral(1)*cuba_epsrel
+    print *, 'prob(1) = ', prob(1)
+    call Flush_Data()
+    if (status /= cuba_inaccurate) error stop 1
+  end subroutine Cuba_Integrate
+
+  ! ----------------------------------------------------------------------------
+  ! Judge the result of an integration. Cuba gives a positive fail if it did not
+  ! reach the accuracy goal within cuba_maxeval evaluations. Missing it by less
+  ! than 5% is good enough.
+  pure integer function Cuba_Status(integral, error_out, prob, neval, fail)
+    double precision, intent(in) :: integral, error_out, prob
+    integer, intent(in)          :: neval, fail
+
+    if ((fail < 0) .or. (neval < 1) .or. (.not. Is_Finite(integral)) .or. (.not. Is_Finite(error_out))) then
+      Cuba_Status = cuba_invalid
+    else if (fail == 0) then
+      Cuba_Status = cuba_ok
+    else if (error_out > max(abs(integral), unusable_min_error, 1.05d0*cuba_epsabs)) then
+      Cuba_Status = cuba_unusable
+    else if (prob < -998.0d0) then
+      ! Divonne ran out of evaluations before its main integration (prob = -999).
+      ! The error is then only a guess from the search for the subregions.
+      Cuba_Status = cuba_inaccurate
+    else if (error_out > 1.05d0*max(cuba_epsabs, cuba_epsrel*abs(integral))) then
+      Cuba_Status = cuba_inaccurate
+    else
+      Cuba_Status = cuba_ok
+    end if
+  end function Cuba_Status
+
+  ! ----------------------------------------------------------------------------
+  ! .false. for NaN and infinity. This looks at the exponent bits, because some
+  ! compilers assume that there are no NaNs when they optimize comparisons.
+  elemental logical function Is_Finite(x)
+    double precision, intent(in) :: x
+    integer(kind=8), parameter   :: exponent_bits = 9218868437227405312_8 ! 0x7FF0000000000000
+
+    Is_Finite = iand(transfer(x, exponent_bits), exponent_bits) /= exponent_bits
+  end function Is_Finite
+
+  ! ----------------------------------------------------------------------------
+  ! The function Cuba calls. It passes the call on to the integrand and aborts
+  ! the integration if a value is NaN or infinite: Suave and Cuhre would return
+  ! NaN with fail = 0, and Divonne crashes.
+  integer(c_int) function Checked_Integrand(ndim_in, xx, ncomp_in, ff, userdata, nvec) result(status)
+    integer(c_int), intent(in) :: ndim_in, ncomp_in, userdata, nvec
+    double precision, dimension(1:ndim_in, 1:nvec), intent(in)     :: xx
+    double precision, dimension(1:ncomp_in, 1:nvec), intent(inout) :: ff
+    integer :: k
+
+    ! Integrands for one point do not declare nvec. They ignore it, like the
+    ! other arguments that Cuba adds.
+    status = ptr_integrand(ndim_in, xx, ncomp_in, ff, userdata, nvec)
+
+    do k = 1, nvec
+      if (.not. all(Is_Finite(ff(:, k)))) then
+        bad_point = xx(:, k)
+        status = cuba_abort
+        return
+      end if
+    end do
+  end function Checked_Integrand
+
+  ! ----------------------------------------------------------------------------
+  ! Call the Cuba library, see Cuba_Integrate for the arguments. This does not
+  ! check the result.
+  subroutine Cuba_Call(integrand, nvec, userdata, integral, error_out, prob, nregions, neval, fail)
+    integer(c_int), external :: integrand
+    integer, intent(in)  :: nvec, userdata
+    double precision, dimension(1:ncomp), intent(out) :: integral, error_out, prob
+    integer, intent(out) :: nregions, neval, fail
 
     ! c_int copies of everything passed by reference into libcuba (the
     ! dummies above keep the default kind so callers need no changes)
@@ -114,15 +241,21 @@ contains
     mineval_c  = int(cuba_mineval, kind=c_int)
     maxeval_c  = int(cuba_maxeval, kind=c_int)
 
+    ! Cuba leaves the results as they are if it aborts
+    integral = 0.0d0
+    error_out = 0.0d0
+    prob = 0.0d0
+    ptr_integrand => integrand
+
     select case (cuba_method)
     case (cuba_method_suave)
-      call suave(ndim, ncomp, integrand, userdata_c, nvec_c, &
+      call suave(ndim, ncomp, Checked_Integrand, userdata_c, nvec_c, &
                  cuba_epsrel, cuba_epsabs, flags, seed, &
-                 mineval_c, maxeval_c, nnew, nmin, flatness, &
+                 mineval_c, maxeval_c, cuba_suave_nnew, nmin, flatness, &
                  statefile, spin, &
                  nregions_c, neval_c, fail_c, integral, error_out, prob)
     case (cuba_method_divonne)
-      call divonne(ndim, ncomp, integrand, userdata_c, nvec_c, &
+      call divonne(ndim, ncomp, Checked_Integrand, userdata_c, nvec_c, &
                    cuba_epsrel, cuba_epsabs, flags, seed, &
                    mineval_c, maxeval_c, &
                    key1, key2, key3, maxpass, &
@@ -131,7 +264,7 @@ contains
                    statefile, spin, &
                    nregions_c, neval_c, fail_c, integral, error_out, prob)
     case (cuba_method_cuhre)
-      call cuhre(ndim, ncomp, integrand, userdata_c, nvec_c, &
+      call cuhre(ndim, ncomp, Checked_Integrand, userdata_c, nvec_c, &
                  cuba_epsrel, cuba_epsabs, flags, &
                  mineval_c, maxeval_c, key, &
                  statefile, spin, &
@@ -145,26 +278,5 @@ contains
     nregions = nregions_c
     neval    = neval_c
     fail     = fail_c
-
-    ! A positive fail just means the accuracy goal was not met within
-    ! cuba_maxeval evaluations. Only warn if the result missed the requested
-    ! tolerance by more than 5%; a negative fail is always an error.
-    if (fail /= 0) then
-      if ((fail < 0) .or. &
-          (error_out(1) > 1.05d0*max(cuba_epsabs, cuba_epsrel*abs(integral(1))))) then
-        print '(a)', 'RUMDEED: WARNING Cuba did not return 0'
-        print *, 'method = ', cuba_method
-        print *, 'fail = ', fail
-        print *, 'userdata = ', userdata
-        print *, 'nregions = ', nregions
-        print *, 'neval = ', neval, ' max is ', cuba_maxeval
-        print *, 'integral(1) = ', integral(1)
-        print *, 'error(1) = ', error_out(1)
-        print *, 'epsabs = ', cuba_epsabs
-        print *, 'integral(1)*epsrel = ', integral(1)*cuba_epsrel
-        print *, 'prob(1) = ', prob(1)
-        call Flush_Data()
-      end if
-    end if
-  end subroutine Cuba_Integrate
+  end subroutine Cuba_Call
 end module mod_cuba_integration

@@ -1899,10 +1899,13 @@ subroutine Do_Surface_Integration(N_sup)
     ! Calculate the total number of electrons supplied
     N_sup = N_sec(sec_top) + N_sec(sec_side) + N_sec(sec_corner)
 
-    ! Set probabilities of emitting from the different surfaces
-    prob_top = N_sec(sec_top) / N_sup
-    prob_side = N_sec(sec_side) / N_sup
-    prob_corner = N_sec(sec_corner) / N_sup
+    ! Set probabilities of emitting from the different surfaces. Without any
+    ! supply nothing is emitted, keep the old ones instead of dividing by zero.
+    if (N_sup > 0.0d0) then
+      prob_top = N_sec(sec_top) / N_sup
+      prob_side = N_sec(sec_side) / N_sup
+      prob_corner = N_sec(sec_corner) / N_sup
+    end if
   end subroutine Do_Surface_Integration
 
   subroutine Do_Surface_Integration_simple(N_sup)
@@ -1934,10 +1937,13 @@ subroutine Do_Surface_Integration(N_sup)
     ! Calculate the total number of electrons supplied
     N_sup = N_sec(sec_top) + N_sec(sec_side) + N_sec(sec_corner)
 
-    ! Set probabilities of emitting from the different surfaces
-    prob_top = N_sec(sec_top) / N_sup
-    prob_side = N_sec(sec_side) / N_sup
-    prob_corner = N_sec(sec_corner) / N_sup
+    ! Set probabilities of emitting from the different surfaces. Without any
+    ! supply nothing is emitted, keep the old ones instead of dividing by zero.
+    if (N_sup > 0.0d0) then
+      prob_top = N_sec(sec_top) / N_sup
+      prob_side = N_sec(sec_side) / N_sup
+      prob_corner = N_sec(sec_corner) / N_sup
+    end if
   end subroutine Do_Surface_Integration_simple
 
 !----------------------------------------------------------------------------------------

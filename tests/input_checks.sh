@@ -87,10 +87,30 @@ run_case zero-atom-rate     1 "$(add_line 'SAMPLE_ATOM_FILE = .TRUE., SAMPLE_ATO
 run_case zero-elec-rate     1 "$(add_line 'SAMPLE_ELEC_FILE = .TRUE., SAMPLE_ELEC_RATE = 0')"
 run_case cuba-method        1 "$(add_line 'CUBA_METHOD = 4')"
 run_case cuba-maxeval       1 "$(add_line 'CUBA_MAXEVAL = 0')"
+run_case cuba-mineval       1 "$(add_line 'CUBA_MINEVAL = 1000, CUBA_MAXEVAL = 999')"
+run_case cuba-suave-maxeval 1 "$(add_line 'CUBA_METHOD = 1, CUBA_MINEVAL = 0, CUBA_MAXEVAL = 999')"
+run_case cuba-no-accuracy   1 "$(add_line 'CUBA_EPSABS = 0.0d0, CUBA_EPSREL = 0.0d0')"
 run_case unknown-keyword    1 "$short_run; s|^/|  NOT_A_KEYWORD = 1,\n/|"
 # tests/work is a 1x1 checkerboard: line 1 the type, line 2 the size, line 3 the value
 run_case work-zero-value    1 "$short_run" '3s/.*/0.0/'
 run_case work-zero-size     1 "$short_run" '2s/.*/0 1/'
+# An emission integral that is NaN must stop the run with a message, for every integration method
+for method in 1 2 3; do
+  run_case "cuba-nan-$method" 1 "$(add_line "CUBA_METHOD = $method")" '3s/.*/NaN/'
+  if ! grep -q "ERROR the integration of the emission has no valid result" "$work_root/cuba-nan-$method/log"; then
+    echo "FAILED: cuba-nan-$method did not stop in the integration"
+    failed=1
+  fi
+done
+# One emitting square out of 10x10 and too few evaluations to find it: the error is larger than the integral
+flat_row="6 6 6 6 6 6 6 6 6 6"
+flat_rows="$flat_row\\n$flat_row"
+spot="2s/.*/10 10/; 3s/.*/$flat_rows\\n6 6 6 3 6 6 6 6 6 6\\n$flat_rows\\n$flat_rows\\n$flat_rows\\n$flat_row/"
+run_case cuba-large-error   1 "$(add_line 'CUBA_METHOD = 3, CUBA_MINEVAL = 0, CUBA_MAXEVAL = 200'); s/EMISSION_MODE = 10/EMISSION_MODE = 9/; s/V_S = 2.0d3/V_S = 6.0d3/" "$spot"
+if ! grep -q "error in the integration of the emission is larger than the result" "$work_root/cuba-large-error/log"; then
+  echo "FAILED: cuba-large-error did not stop in the integration"
+  failed=1
+fi
 # The first line of a particle data file is the number of particles that follow, here mostly atoms
 run_case particle-data      0 "$(add_line 'COLLISION_MODE = 3, P_ABS = 1.0d-3, WRITE_PARTICLE_DATA_FILE = .TRUE.')" "" "$gas_data"
 data_file="$work_root/particle-data/out/particles-10.dt"
