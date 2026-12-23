@@ -63,10 +63,39 @@ run_case unknown-mode       1 "s/EMISSION_MODE = 0/EMISSION_MODE = 77/"
 run_case mode10-circle      1 "$short_run; s/EMITTERS_TYPE(1) = 2/EMITTERS_TYPE(1) = 1/"
 run_case mode10-no-type     1 "$short_run; /EMITTERS_TYPE(1) = 2/d"
 run_case mode10-ring        0 "$short_run; s/EMITTERS_TYPE(1) = 2/EMITTERS_TYPE(1) = 4/; s/100.0d0, 100.0d0, 0.0d0/100.0d0, 100.0d0, 20.0d0/"
+run_case mode10-wide-ring   1 "$short_run; s/EMITTERS_TYPE(1) = 2/EMITTERS_TYPE(1) = 4/; s/100.0d0, 100.0d0, 0.0d0/100.0d0, 100.0d0, 120.0d0/"
+# Required variables that are missing
+for name in V_S BOX_DIM TIME_STEP STEPS EMISSION_MODE NREMIT; do
+  run_case "missing-$name"  1 "$short_run; /^ *$name = /d"
+done
+# Values that make no sense for the selected mode. add_line puts a line at the end of the namelist
+add_line() { echo "$short_run; s|^/|  $1,\\n/|"; }
+run_case zero-emitter       1 "$short_run; s/EMITTERS_DIM(1:3, 1) = 100.0d0/EMITTERS_DIM(1:3, 1) = 0.0d0/"
+run_case missing-emitter    1 "$short_run; /EMITTERS_DIM/d"
+run_case tip-no-height      1 "s/EMISSION_MODE = 0/EMISSION_MODE = 3/; s/EMITTERS_TYPE(1) = 2/EMITTERS_TYPE(1) = 1/"
+run_case tip-zero-voltage   1 "s/EMISSION_MODE = 0/EMISSION_MODE = 3/; s/EMITTERS_TYPE(1) = 2/EMITTERS_TYPE(1) = 1/; s/100.0d0, 100.0d0, 0.0d0/900.0d0, 100.0d0, 100.0d0/; s/V_S = 2.0d3/V_S = 0.0d0/"
+gas_data="$tests_dir/../Examples/Ion" # Cross sections, without them every collision mode fails
+run_case collisions-on      0 "$(add_line 'COLLISION_MODE = 1')" "" "$gas_data"
+run_case negative-pressure  1 "$(add_line 'P_ABS = -1.0d0')"
+run_case unknown-collisions 1 "$(add_line 'COLLISION_MODE = 7')" "" "$gas_data"
+run_case collisions-no-gas  1 "$(add_line 'COLLISION_MODE = 1, P_ABS = 0.0d0')" "" "$gas_data"
+run_case ion-ratio          1 "$(add_line 'COLLISION_MODE = 1, ION_ATOM_RATIO = 1.5d0')" "" "$gas_data"
+run_case ion-life-time      1 "$(add_line 'COLLISION_MODE = 1, ION_LIFE_TIME = 0')" "" "$gas_data"
+run_case negative-n-ic      1 "$(add_line 'N_IC_MAX = -1')"
+run_case zero-atom-rate     1 "$(add_line 'SAMPLE_ATOM_FILE = .TRUE., SAMPLE_ATOM_RATE = 0')"
+run_case zero-elec-rate     1 "$(add_line 'SAMPLE_ELEC_FILE = .TRUE., SAMPLE_ELEC_RATE = 0')"
+run_case cuba-method        1 "$(add_line 'CUBA_METHOD = 4')"
+run_case cuba-maxeval       1 "$(add_line 'CUBA_MAXEVAL = 0')"
 run_case unknown-keyword    1 "$short_run; s|^/|  NOT_A_KEYWORD = 1,\n/|"
 # tests/work is a 1x1 checkerboard: line 1 the type, line 2 the size, line 3 the value
 run_case work-zero-value    1 "$short_run" '3s/.*/0.0/'
 run_case work-zero-size     1 "$short_run" '2s/.*/0 1/'
+# No voltage is valid for a planar run, it just emits nothing
+run_case zero-voltage       0 "$short_run; s/V_S = 2.0d3/V_S = 0.0d0/"
+if grep -qi nan "$work_root/zero-voltage/out/field.dt"; then
+  echo "FAILED: zero-voltage wrote NaN to field.dt"
+  failed=1
+fi
 run_case disabled-planes    0 "$short_run; s|^/|  PLANES_N = 3,\n  PLANES_Z(1:3) = -1.0d0, 500.0d0, -1.0d0,\n/|"
 # The mesh data supplied for the cylindrical tip must load and run
 run_case cylinder-data      0 "s/EMISSION_MODE = 0/EMISSION_MODE = 11/; s/STEPS = 2000/STEPS = 3/; s/BOX_DIM = 0.0d0, 0.0d0, 1000.0d0/BOX_DIM = 0.0d0, 0.0d0, 4.0d5/" \

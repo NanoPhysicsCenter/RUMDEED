@@ -306,7 +306,7 @@ contains
   subroutine Read_Input_Variables()
     integer :: ud_input, IFAIL, emit
     character(len=256) :: iomsg
-
+    double precision, parameter :: NOT_SET = -huge(1.0d0)
 
     !Open the file 'input' for reading and check for errors
     open(newunit=ud_input, iostat=IFAIL, file='input', status='OLD', action='read')
@@ -329,6 +329,15 @@ contains
     emitters_type = 0
     emitters_delay = 0
     nrElec_remove_top_emit(1:MAX_EMITTERS) = 0
+
+    ! The required variables have no sensible default. Give them values that the
+    ! checks below reject if they are missing from the input file.
+    V_s = NOT_SET
+    EMISSION_MODE = -1
+    box_dim = 0.0d0
+    time_step = 0.0d0
+    steps = 0
+    nrEmit = 0
 
     ! Read the input file
     ! We read in
@@ -362,11 +371,26 @@ contains
     ! Close the 'input' file
     close(unit=ud_input, iostat=IFAIL, status='keep')
 
+    if (V_s <= NOT_SET) then
+      print '(a)', 'RUMDEED: ERROR V_S is missing from the input file'
+      error stop 1
+    end if
+
+    if (EMISSION_MODE == -1) then
+      print '(a)', 'RUMDEED: ERROR EMISSION_MODE is missing from the input file'
+      error stop 1
+    end if
+
+    if (nrEmit < 1) then
+      print '(a, i0)', 'RUMDEED: ERROR NREMIT is missing or not positive, NREMIT = ', nrEmit
+      error stop 1
+    end if
+
     ! The emitter arrays above are allocated with MAX_EMITTERS, so nrEmit has
     ! to be checked before it is used as an upper bound below.
-    if ((nrEmit < 1) .or. (nrEmit > MAX_EMITTERS)) then
+    if (nrEmit > MAX_EMITTERS) then
       print '(a, i0, a, i0)', 'RUMDEED: ERROR nrEmit = ', nrEmit, &
-            & ' is outside the range 1 to MAX_EMITTERS = ', MAX_EMITTERS
+            & ' is larger than MAX_EMITTERS = ', MAX_EMITTERS
       print '(a)', 'RUMDEED: Increase MAX_EMITTERS in src/mod_global.F90 and recompile'
       error stop 1
     end if
@@ -415,6 +439,8 @@ contains
       error stop 1
     end if
 
+    call Check_Mode_Variables()
+
     ! box_dim: Dimensions of the system
     ! d: Gap spacing
     box_dim = box_dim * length_scale
@@ -449,6 +475,15 @@ contains
         emitters_ring(3,emit) = emitters_dim(3,emit) ! Thickness of emitter
       end if
       emitters_ring(2,emit) = emitters_ring(1,emit) - emitters_ring(3,emit)
+
+      ! EMITTERS_TYPE = 4 means something else for the tip
+      if ((emitters_type(emit) == EMIT_RING) .and. (emitters_ring(2,emit) < 0.0d0) .and. &
+        & ((EMISSION_MODE == EMISSION_PHOTO) .or. (EMISSION_MODE == EMISSION_FIELD_V2))) then
+        print '(a, i0, a)', 'RUMDEED: ERROR ring emitter ', emit, ' is wider than its outer radius'
+        print '(a, es12.4, a, es12.4, a)', 'RUMDEED: width = ', emitters_ring(3,emit)/length_scale, &
+              & ' nm, outer radius = ', emitters_ring(1,emit)/length_scale, ' nm'
+        error stop 1
+      end if
     end do
 
     ! Planes are in length_scale (nm)
@@ -489,6 +524,97 @@ contains
     !close(unit=ud_debug, iostat=IFAIL, status='keep')
 
   end subroutine Read_Input_Variables
+
+  ! ----------------------------------------------------------------------------
+  ! Check the input variables that only matter for some emission or collision
+  ! modes, or when an option is turned on. Called before they are scaled to SI.
+  subroutine Check_Mode_Variables()
+    integer :: emit
+
+    ! Size of the emitters. The cylindrical tip and the torus take their geometry
+    ! from the source code and the mesh data.
+    select case (EMISSION_MODE)
+    case (EMISSION_PHOTO, EMISSION_FIELD, EMISSION_FIELD_2D_2DEG_C, EMISSION_FIELD_2D_2DEG_NC, &
+        & EMISSION_FIELD_2D_DIRAC_C, EMISSION_FIELD_2D_DIRAC_NC, EMISSION_FIELD_THERMO, EMISSION_FIELD_V2)
+      if (any(emitters_dim(1:2, 1:nrEmit) <= 0.0d0)) then
+        print '(a)', 'RUMDEED: ERROR EMITTERS_DIM(1:2) must be positive'
+        do emit = 1, nrEmit
+          print '(a, i0, a, 2es12.4)', 'RUMDEED: EMITTERS_DIM(1:2, ', emit, ') = ', emitters_dim(1:2, emit)
+        end do
+        error stop 1
+      end if
+    case (EMISSION_TIP)
+      if (any(emitters_dim(1:3, 1) <= 0.0d0)) then
+        print '(a)', 'RUMDEED: ERROR EMITTERS_DIM(1:3) must be positive for the tip'
+        print '(a, 3es12.4)', 'RUMDEED: EMITTERS_DIM(1:3, 1) = ', emitters_dim(1:3, 1)
+        error stop 1
+      end if
+      ! The field for unit voltage (Ramo current) is the field divided by V_s
+      if (abs(V_s) <= 0.0d0) then
+        print '(a)', 'RUMDEED: ERROR V_S must not be zero for the tip'
+        error stop 1
+      end if
+    case default
+      continue
+    end select
+
+    if (P_abs < 0.0d0) then
+      print '(a, es12.4)', 'RUMDEED: ERROR P_abs must not be negative, P_abs = ', P_abs
+      error stop 1
+    end if
+
+    if ((collision_mode < 0) .or. (collision_mode > 4)) then
+      print '(a, i0)', 'RUMDEED: ERROR unknown COLLISION_MODE = ', collision_mode
+      print '(a)', 'RUMDEED: It must be from 0 (no collisions) to 4'
+      error stop 1
+    end if
+
+    if (collision_mode /= 0) then
+      if (P_abs <= 0.0d0) then
+        print '(a)', 'RUMDEED: ERROR P_abs must be positive when COLLISION_MODE is not 0'
+        error stop 1
+      end if
+
+      if ((ion_atom_ratio < 0.0d0) .or. (ion_atom_ratio > 1.0d0)) then
+        print '(a, es12.4)', 'RUMDEED: ERROR ION_ATOM_RATIO must be from 0 to 1, ION_ATOM_RATIO = ', ion_atom_ratio
+        error stop 1
+      end if
+
+      ! The step an ion is removed in is the current step + ion_life_time
+      if ((ion_life_time < 1) .or. (ion_life_time > huge(ion_life_time) - max(steps, 0))) then
+        print '(a, i0)', 'RUMDEED: ERROR ION_LIFE_TIME is not positive or too large, ION_LIFE_TIME = ', ion_life_time
+        error stop 1
+      end if
+    end if
+
+    if (N_ic_max < 0) then
+      print '(a, i0)', 'RUMDEED: ERROR N_IC_MAX must not be negative, N_IC_MAX = ', N_ic_max
+      error stop 1
+    end if
+
+    if (((sample_atom_file .eqv. .true.) .and. (sample_atom_rate < 1)) .or. &
+      & ((sample_elec_file .eqv. .true.) .and. (sample_elec_rate < 1))) then
+      print '(a, i0, a, i0)', 'RUMDEED: ERROR the sampling rates must be positive, SAMPLE_ATOM_RATE = ', &
+            & sample_atom_rate, ', SAMPLE_ELEC_RATE = ', sample_elec_rate
+      error stop 1
+    end if
+
+    if ((cuba_method < cuba_method_suave) .or. (cuba_method > cuba_method_cuhre)) then
+      print '(a, i0)', 'RUMDEED: ERROR CUBA_METHOD must be 1, 2 or 3, CUBA_METHOD = ', cuba_method
+      error stop 1
+    end if
+
+    if ((cuba_epsabs < 0.0d0) .or. (cuba_epsrel < 0.0d0)) then
+      print '(a, 2es12.4)', 'RUMDEED: ERROR CUBA_EPSABS and CUBA_EPSREL must not be negative: ', cuba_epsabs, cuba_epsrel
+      error stop 1
+    end if
+
+    if ((cuba_mineval < 0) .or. (cuba_maxeval < 1)) then
+      print '(a)', 'RUMDEED: ERROR CUBA_MINEVAL must not be negative and CUBA_MAXEVAL must be positive'
+      print '(a, i0, a, i0)', 'RUMDEED: CUBA_MINEVAL = ', cuba_mineval, ', CUBA_MAXEVAL = ', cuba_maxeval
+      error stop 1
+    end if
+  end subroutine Check_Mode_Variables
 
   ! ----------------------------------------------------------------------------
   ! Initialize the program

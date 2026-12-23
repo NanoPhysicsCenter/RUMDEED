@@ -395,7 +395,7 @@ contains
       deallocate(mh_df, mh_F, mh_pos)
     end if
 
-    df_avg = df_avg / N_sup
+    if (N_sup > 0.0d0) df_avg = df_avg / N_sup ! There is no supply when the field is unfavorable
 
     write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, df_avg, a_rate, MH_std
@@ -506,7 +506,7 @@ contains
     end do
     !!$OMP END PARALLEL DO
 
-    df_avg = df_avg / N_sup
+    if (N_sup > 0.0d0) df_avg = df_avg / N_sup ! There is no supply when the field is unfavorable
 
     write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, df_avg, a_rate, MH_std

@@ -15,11 +15,13 @@ Input file
 ++++++++++
 The program will read the file called **input** when it starts. This file defines the simulation parameters to be used and is a Fortran namelist file.
 The parameters are described below, with an example given at the end.
+V_S, BOX_DIM, TIME_STEP, STEPS, EMISSION_MODE and NREMIT must always be given. The run stops with an error if one of them is missing,
+or if a value makes no sense for the selected modes.
 
 .. rubric:: General setup
 
 V_S
-    A number in units of Volts [V] that specifies the voltage from the source.
+    A number in units of Volts [V] that specifies the voltage from the source. It must not be zero for the hyperboloid tip.
 BOX_DIM(1:3)
     Dimensions of the simulation box given as three numbers in nanometers [nm]. Should specify x, y and z. For now only the z value is used.
 TIME_STEP
@@ -141,13 +143,13 @@ COLLISION_MODE
 COLLISION_DELAY
     The time step at which collisions become active. The default is 0.
 ION_ATOM_RATIO
-    Ratio of ions to neutral atoms when the background gas is initialized. The default is 0.
+    Fraction of the background gas particles that are placed as ions, from 0 to 1. The default is 0.
 ION_LIFE_TIME
     Lifetime of ions in time steps before they are removed from the system. The default is 100000000.
 T_TEMP
     Temperature of the background gas in Kelvin. The default is 293.15 K.
 P_ABS
-    Pressure of the background gas as a fraction of normal pressure. The default is 1.
+    Pressure of the background gas as a fraction of normal pressure. The default is 1. It must be positive when collisions are on.
     With COLLISION_MODE 3 or 4 the gas is placed as one particle per atom, so it has to fit
     within MAX_PARTICLES (set in **mod_global.F90**). If the pressure and the volume of the
     emitter ask for more particles than that, the run stops at initialization and reports how
