@@ -1663,7 +1663,7 @@ end function Convert_to_xyz
 subroutine Clean_Up_Cylindrical_Tip()
     deallocate(nrEmitted_emitters)
 
-    close(unit=ud_cyl_debug)
+    !close(unit=ud_cyl_debug)
 end subroutine Clean_Up_Cylindrical_Tip
 
 !-------------------------------------------!
