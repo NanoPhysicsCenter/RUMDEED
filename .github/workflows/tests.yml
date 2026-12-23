@@ -189,10 +189,14 @@ jobs:
           cd cuba && md5sum -c md5hash.md5
 
       - name: Build RUMDEED in testing mode
+        # NATIVE=no: nvfortran takes the CPU type from the model of the runner,
+        # and the binary once died with an illegal instruction on one of them.
         run: |
+          set -o pipefail
           nvfortran --version
           cd build
-          make all CC=gcc FC=nvfortran TESTING_MODE=1 OPENMP=${{ matrix.openmp }} ACC=${{ matrix.acc }}
+          make all CC=gcc FC=nvfortran TESTING_MODE=1 OPENMP=${{ matrix.openmp }} ACC=${{ matrix.acc }} NATIVE=no | tee build.log
+          grep -q -- '-tp=x86-64-v3' build.log || { echo "NATIVE=no build does not set the CPU type"; exit 1; }
 
       - name: Run unit and integration tests
         # OMP_NUM_THREADS sets the OpenMP threads, ACC_NUM_CORES the OpenACC
