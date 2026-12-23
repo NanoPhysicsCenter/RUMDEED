@@ -1002,22 +1002,28 @@ contains
 
   !-----------------------------------------------------------------------------
   ! Write recombination data
-  subroutine Write_Recombination_Data(step, ionPos, elecVel, dist, elecKramers, elecID, ionID, elecEmit)
-    integer, intent(in)           :: step, elecEmit, elecID, ionID
+  ! elecSlot and ionSlot are the indices of the particles in the particle arrays.
+  ! The file gets their IDs, which do not change when the arrays are compacted.
+  subroutine Write_Recombination_Data(step, ionPos, elecVel, dist, elecKramers, elecSlot, ionSlot, elecEmit)
+    integer, intent(in)           :: step, elecEmit, elecSlot, ionSlot
     double precision, intent(in)  ::  elecVel, dist, elecKramers
     double precision, dimension(1:3), intent(in) :: ionPos
     integer                       :: ionLife
-    ionLife = step - particles_step(ionID)
-    write(unit = ud_recombination_data) step, ionPos, elecVel, dist, elecKramers, elecID, ionID, elecEmit, ionLife
+    ionLife = step - particles_step(ionSlot)
+    write(unit = ud_recombination_data) step, ionPos, elecVel, dist, elecKramers, &
+                                      & particles_id(elecSlot), particles_id(ionSlot), elecEmit, ionLife
   end subroutine Write_Recombination_Data
 
   !-----------------------------------------------------------------------------
   ! Write ionization data
-  subroutine Write_Ionization_Data(step,ionPos,inSpeed,outSpeed,newSpeed,ion_dist,ion_rad,inID,newID,ionID,elecEmit)
-    integer, intent(in)           :: step, elecEmit, inID, newID, ionID
+  ! inSlot is the index of the incoming electron in the particle arrays, newID and
+  ! ionID are the particle IDs of the new electron and the ion.
+  subroutine Write_Ionization_Data(step,ionPos,inSpeed,outSpeed,newSpeed,ion_dist,ion_rad,inSlot,newID,ionID,elecEmit)
+    integer, intent(in)           :: step, elecEmit, inSlot, newID, ionID
     double precision, intent(in)  ::  inSpeed, outSpeed, newSpeed, ion_dist, ion_rad
     double precision, dimension(1:3), intent(in) :: ionPos
-    write(unit = ud_ionization_data) step,ionPos,inSpeed,outSpeed,newSpeed,ion_dist,ion_rad,inID,newID,ionID,elecEmit
+    write(unit = ud_ionization_data) step,ionPos,inSpeed,outSpeed,newSpeed,ion_dist,ion_rad, &
+                                   & particles_id(inSlot),newID,ionID,elecEmit
   end subroutine Write_Ionization_Data
 
   !-----------------------------------------------------------------------------
@@ -1145,7 +1151,7 @@ contains
       end if
 
       ! The first line in the file is the number of particles
-      write(unit=ud_part_data, fmt='(i8)', iostat=IFAIL) nrElec
+      write(unit=ud_part_data, fmt='(i8)', iostat=IFAIL) nrPart
 
       ! All the other lines are data about the particles, with each particle on its
       ! own line.

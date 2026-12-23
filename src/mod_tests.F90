@@ -250,6 +250,9 @@ contains
     call Test_Place_Atoms_Cylinder()
 
     print *, ''
+    call Test_Collision_Records()
+
+    print *, ''
     call Test_oGTF()
 
     print *, ''
@@ -2800,6 +2803,118 @@ contains
 
     print '(a)', 'Ring emitter test finished'
   end subroutine Test_Ring_Emitter
+
+  !-----------------------------------------------------------------------------
+  ! The ionization and recombination files must hold the particle IDs, not the
+  ! places in the particle arrays, and describe the incoming electron. Each
+  ! routine gets one electron and one atom or ion, that always collide.
+  subroutine Test_Collision_Records()
+    use mod_collisions, only: Do_Continuous_Ionization_ots, Do_Continuous_Ionization_tts, &
+                            & Do_Discrete_Ionization_ots, Do_Discrete_Ionization_tts, &
+                            & Do_Discrete_Recombination_ots, Do_Discrete_Recombination_tts, &
+                            & Update_Collision_Data, cross_tot_energy, cross_tot_data, cross_ion_energy, cross_ion_data
+    integer, parameter                      :: first_ID = 1000, elec_emit = 1, step = 10, ion_step = 3
+    character(len=24), dimension(1:6), parameter :: names = [character(len=24) :: 'Continuous ionization', &
+      & 'Continuous ionization 2t', 'Discrete ionization', 'Discrete ionization 2t', 'Recombination', 'Recombination 2t']
+    double precision, dimension(1:2), target :: energies, cross_sections
+    double precision, dimension(:), contiguous, pointer :: tot_energy_save, tot_data_save, ion_energy_save, ion_data_save
+    double precision, dimension(1:3)        :: pos_elec, pos_other, vel, dim_save, pos_rec
+    double precision                        :: n_d_save, reals(1:5)
+    integer                                 :: k, ud_ion_save, ud_recom_save, mode_save, IFAIL
+    integer                                 :: n_coll, n_events, rec_step, in_ID, new_ID, ion_ID, emit, life
+
+    print '(a)', 'Starting collision record test'
+
+    tot_energy_save => cross_tot_energy
+    tot_data_save => cross_tot_data
+    ion_energy_save => cross_ion_energy
+    ion_data_save => cross_ion_data
+    dim_save = emitters_dim(:, 1)
+    n_d_save = n_d
+    mode_save = collision_mode
+    ud_ion_save = ud_ionization_data
+    ud_recom_save = ud_recombination_data
+
+    ! Every collision ionizes, with a cross section radius of about 6 nm
+    energies = (/ 0.0d0, 5000.0d0 /)
+    cross_sections = 1.0d4
+    cross_tot_energy => energies
+    cross_tot_data => cross_sections
+    cross_ion_energy => energies
+    cross_ion_data => cross_sections
+    call Seed_RNG_Deterministic()
+
+    do k = 1, size(names)
+      call Setup_Test_System(1000.0d0*length_scale, 0.25d-15, 100, 2.0d3, .true., 0)
+      emitters_dim(:, 1) = 100.0d0*length_scale
+      n_d = 1.0d30 ! The mean free path is much shorter than one step
+      nrID = first_ID
+      collision_mode = merge(4, 2, (k == 3) .or. (k == 4))
+
+      ! The atom or ion takes the first place in the arrays, the electron the second
+      pos_elec = (/ 10.0d0, 0.0d0, 500.0d0 /)*length_scale
+      pos_other = pos_elec + (/ 1.0d0, 0.0d0, 0.0d0 /)*length_scale
+      vel = 0.0d0
+      if (k >= 5) then
+        call Add_Particle(pos_other, vel, species_ion, ion_step, ion_emitter, 1000)
+      else
+        call Add_Particle(pos_other, vel, species_atom, ion_step, ion_emitter, -1)
+      end if
+      vel(3) = sqrt(2.0d0*q_0*50.0d0/m_0) ! 50 eV
+      call Add_Particle(pos_elec, vel, species_elec, 5, elec_emit, -1)
+      call Update_Collision_Data(2)
+      particles_recom_cross_rad(2) = 5.0d0*length_scale
+
+      open(newunit=ud_ionization_data, status='scratch', action='readwrite', access='stream')
+      open(newunit=ud_recombination_data, status='scratch', action='readwrite', access='stream')
+
+      n_events = 0
+      select case (k)
+      case (1)
+        call Do_Continuous_Ionization_ots(step, n_coll, n_events)
+      case (2)
+        call Do_Continuous_Ionization_tts(step, n_coll, n_events)
+      case (3)
+        call Do_Discrete_Ionization_ots(step, n_events)
+      case (4)
+        call Do_Discrete_Ionization_tts(step, n_events)
+      case (5)
+        call Do_Discrete_Recombination_ots(step, n_events)
+      case default
+        call Do_Discrete_Recombination_tts(step, n_events)
+      end select
+
+      if (k <= 4) then
+        read(ud_ionization_data, pos=1, iostat=IFAIL) rec_step, pos_rec, reals, in_ID, new_ID, ion_ID, emit
+        call Assert_True((n_events == 1) .and. (IFAIL == 0) .and. (rec_step == step), trim(names(k))//' record: one event')
+        call Assert_True(in_ID == first_ID + 1, trim(names(k))//' record: ID of the incoming electron')
+        call Assert_True((new_ID == particles_id(3)) .and. (ion_ID == particles_id(4)), &
+                       & trim(names(k))//' record: IDs of the new particles')
+      else
+        read(ud_recombination_data, pos=1, iostat=IFAIL) rec_step, pos_rec, reals(1:3), in_ID, ion_ID, emit, life
+        call Assert_True((n_events == 1) .and. (IFAIL == 0) .and. (rec_step == step), trim(names(k))//' record: one event')
+        call Assert_True((in_ID == first_ID + 1) .and. (ion_ID == first_ID), trim(names(k))//' record: IDs of the pair')
+        call Assert_True(life == step - ion_step, trim(names(k))//' record: lifetime of the ion')
+      end if
+      call Assert_True(emit == elec_emit, trim(names(k))//' record: emitter of the electron')
+
+      close(ud_ionization_data)
+      close(ud_recombination_data)
+    end do
+
+    cross_tot_energy => tot_energy_save
+    cross_tot_data => tot_data_save
+    cross_ion_energy => ion_energy_save
+    cross_ion_data => ion_data_save
+    emitters_dim(:, 1) = dim_save
+    collision_mode = mode_save
+    ud_ionization_data = ud_ion_save
+    ud_recombination_data = ud_recom_save
+    call Setup_Test_System(1000.0d0*length_scale, 0.25d-15, 100, 2.0d3, .true., 0)
+    n_d = n_d_save
+
+    print '(a)', 'Collision record test finished'
+  end subroutine Test_Collision_Records
 
   !-----------------------------------------------------------------------------
   ! The planar field emission modules 2 and 5-8 must start counting from zero

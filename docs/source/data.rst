@@ -97,7 +97,8 @@ Emission information
 
 .. code:: ipython3
 
-    # Emission file
+    # Emission file. These are the columns for planar field emission (mode 10).
+    # Some emission modes have other columns, see the description of emitted.dt.
     filename_emit = path.join(filepath, 'out/emitted.dt')
     
     # Read data into a pandas dataframe

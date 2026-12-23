@@ -1091,7 +1091,7 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
             call Add_Particle(ion_pos, ion_vel, species_ion, step, ion_emitter, step+ion_life_time) ! Ion
 
             call Write_Ionization_Data(step,atom_cur_pos,inSpeed,outSpeed,newSpeed,ionization_dist, &
-            & ion_rad,i,newID,ionID,particles_emitter(i))
+            & ion_rad,j,newID,ionID,particles_emitter(j))
 
             particles_emitter(j) = ion_emitter
             ionized = .true.
@@ -1295,7 +1295,7 @@ subroutine Do_Discrete_Ionization_tts(step,nrIonizations)
             call Add_Particle(ion_pos, ion_vel, species_ion, step, ion_emitter, step+ion_life_time) ! Ion
 
             call Write_Ionization_Data(step,atom_cur_pos,inSpeed,outSpeed,newSpeed,ionization_dist, &
-            & ion_rad,i,newID,ionID,particles_emitter(i))
+            & ion_rad,j,newID,ionID,particles_emitter(j))
 
             particles_emitter(j) = ion_emitter
             ionized = .true.
@@ -1490,7 +1490,7 @@ subroutine Do_Discrete_Ionization_old(step,nrIonizations)
               ionID = nrID
               call Add_Particle(ion_pos, ion_vel, species_ion, step, ion_emitter, step+ion_life_time) ! Ion
               call Write_Ionization_Data(step,atom_cur_pos,inSpeed,outSpeed,newSpeed,ionization_dist, &
-              & ion_rad,i,newID,ionID,particles_emitter(i))
+              & ion_rad,k,newID,ionID,particles_emitter(k))
               !$OMP END CRITICAL
 
               nrIonizations = nrIonizations + 1
