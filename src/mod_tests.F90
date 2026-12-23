@@ -298,6 +298,7 @@ contains
 
     print *, ''
     call Test_Tip_Acceleration()
+    call Test_Tip_Image_Charge()
 
     ! The two whole-system tests run last: they replace the emission,
     ! boundary and field pointers with the production ones for their
@@ -842,9 +843,10 @@ contains
         inv_r3 = 1.0d0 / (r_dis*r_dis*r_dis)
         force_c = (pre_fac_c*inv_r3) * diff
 
-        force_ic = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
-        force_ic_N(1:2) = -1.0d0*force_ic(1:2)
-        force_ic_N(3)   = force_ic(3)
+        ! The sphere has no mirror symmetry, so each particle of the pair
+        ! needs its own evaluation of the image charge force.
+        force_ic   = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
+        force_ic_N = pre_fac_c * ptr_Image_Charge_effect(pos_2, pos_1)
 
         a_expected(:, j) = a_expected(:, j) + (force_ic_N - force_c) / particles_mass(j)
         a_expected(:, i) = a_expected(:, i) + (force_c + force_ic) / particles_mass(i)
@@ -886,6 +888,84 @@ contains
 
     print '(a)', 'Hyperboloid tip test finished'
   end subroutine Test_Tip_Acceleration
+
+  !-----------------------------------------------------------------------------
+  ! Test the physics of the tip image charge, independent of the formula in
+  ! Sphere_IC_field: the sphere at the top of the tip is a grounded conductor,
+  ! so on its surface the field of a particle together with its image charge
+  ! must be along the surface normal. A wrong prefactor, swapped arguments or
+  ! a direct Coulomb term counted twice all leave a tangential component.
+  ! Also checks that the pair loops give each particle the force that
+  ! Calc_Field_at predicts from the other one, with one time step and with two.
+  subroutine Test_Tip_Image_Charge()
+    use mod_emission_tip, only: Init_Emission_Tip
+    use mod_hyperboloid_tip, only: r_tip
+
+    double precision, dimension(1:3, 1:2) :: R, a_expected
+    double precision, dimension(1:3)      :: par_vel, center, normal, pos, field, field_t
+    double precision                      :: theta, phi, q_save
+    integer                               :: i, k, interval
+    character(len=64)                     :: label
+
+    print '(a)', 'Starting tip image charge test'
+
+    ! The same tip as in Test_Tip_Acceleration
+    call Setup_Test_System(1000.0d0*length_scale, 0.25d-3*time_scale, 100, 2.0d3, .true., 0)
+    emitters_dim(1:3, 1) = (/ 900.0d0, 100.0d0, 100.0d0 /) * length_scale
+    emitters_pos(1:3, 1) = 0.0d0
+    call Init_Emission_Tip()
+    center = (/ 0.0d0, 0.0d0, emitters_dim(3, 1) - r_tip /)
+
+    ! Two particles at different heights and off the axis, so that nothing
+    ! is hidden by symmetry
+    R(:, 1) = (/   4.0d0,   1.0d0, 103.0d0 /) * length_scale
+    R(:, 2) = (/ -12.0d0,   5.0d0, 115.0d0 /) * length_scale
+    par_vel = 0.0d0
+    call Add_Particle(R(:, 1), par_vel, species_elec, 1, 0, -1)
+
+    ! One particle: no tangential field on the sphere
+    do k = 1, 4
+      theta = 0.3d0*k
+      phi = 1.1d0*k
+      normal = (/ sin(theta)*cos(phi), sin(theta)*sin(phi), cos(theta) /)
+      pos = center + r_tip*normal
+      field = Calc_Field_at(pos) - ptr_field_E(pos)
+      field_t = field - dot_product(field, normal)*normal
+      write(label, '(a, i0)') 'Tip image charge: no tangential field, point ', k
+      call Assert_True(norm2(field_t) < 1.0d-3*norm2(field), trim(label))
+    end do
+
+    ! Two particles: the force on each one from the field at its position. Its
+    ! own charge is turned off, because the pair loops leave out the self
+    ! interaction with its own image charge.
+    call Add_Particle(R(:, 2), par_vel, species_elec, 1, 0, -1)
+    do i = 1, 2
+      q_save = particles_charge(i)
+      particles_charge(i) = 0.0d0
+      a_expected(:, i) = q_save*Calc_Field_at(R(:, i)) / particles_mass(i)
+      particles_charge(i) = q_save
+    end do
+    particles_charge_rev = particles_charge_rev + 1
+
+    do interval = 0, 1
+      atom_time_interval = interval
+      two_time_step = (interval /= 0)
+      particles_cur_accel(:, 1:nrPart) = 0.0d0
+      if (two_time_step .eqv. .true.) then
+        call Update_Elec_Acceleration()
+      else
+        call Calculate_Acceleration_Particles()
+      end if
+      do i = 1, 2
+        write(label, '(a, i0, a, i0)') 'Tip image charge: force on particle ', i, ', atom_time_interval = ', interval
+        call Assert_True(norm2(particles_cur_accel(:, i) - a_expected(:, i)) < 1.0d-9*norm2(a_expected(:, i)), trim(label))
+      end do
+    end do
+    atom_time_interval = 0
+    two_time_step = .false.
+
+    print '(a)', 'Tip image charge test finished'
+  end subroutine Test_Tip_Image_Charge
 
 
   !-----------------------------------------------------------------------------

@@ -745,6 +745,7 @@ contains
     double precision                 :: pre_fac_c
     integer                          :: i, j
     logical                          :: use_ic_idx
+    logical                          :: ic_mirrored
     double precision, allocatable    :: inv_mass(:)
     double precision, allocatable    :: accel_sum(:, :)
 
@@ -754,6 +755,7 @@ contains
     ! instead of once per pair in the O(N^2) loop below.
     use_ic_idx = associated(ptr_Image_Charge_effect_idx)
     if (use_ic_idx) call ptr_Image_Charge_Prepare()
+    ic_mirrored = (ACC_Geometry() /= ACC_GEOM_TIP) ! See force_ic_N below
 
     ! Precompute the inverse masses once (O(N)) so the inner O(N^2) loop below
     ! does array loads instead of a division per pair.
@@ -777,7 +779,7 @@ contains
     !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(i, j, pos_1, pos_2, diff, r, inv_r3) &
     !$OMP& PRIVATE(force_E, force_c, force_ic, force_ic_N, force_ic_self, im_1, q_1, qd_1, im_2, q_2, pre_fac_c) &
     !$OMP& SHARED(nrPart, particles_cur_pos, particles_mass, inv_mass, particles_species, ptr_field_E, box_dim) &
-    !$OMP& SHARED(ptr_Image_Charge_effect, ptr_Image_Charge_effect_idx, use_ic_idx, particles_charge, d) &
+    !$OMP& SHARED(ptr_Image_Charge_effect, ptr_Image_Charge_effect_idx, use_ic_idx, ic_mirrored, particles_charge, d) &
     !$OMP& SCHEDULE(DYNAMIC, 1) &
     !$OMP& REDUCTION(+:accel_sum)
     do i = 1, nrPart
@@ -847,10 +849,15 @@ contains
           force_ic = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
         end if
 
-        ! The image charge force of particle i on particle j is the same in the z-direction
-        ! but we reverse the x and y directions of the force due to symmetry.
-        force_ic_N(1:2) = -1.0d0*force_ic(1:2)
-        force_ic_N(3)   = +1.0d0*force_ic(3)
+        if (ic_mirrored) then
+          ! The image charge force of particle i on particle j is the same in the z-direction
+          ! but we reverse the x and y directions of the force due to symmetry.
+          force_ic_N(1:2) = -1.0d0*force_ic(1:2)
+          force_ic_N(3)   = +1.0d0*force_ic(3)
+        else
+          ! No such symmetry for the sphere at the top of the hyperboloid tip
+          force_ic_N = pre_fac_c * ptr_Image_Charge_effect(pos_2, pos_1)
+        end if
 
         accel_sum(:, j) = accel_sum(:, j) + im_2*(force_ic_N - force_c)
         accel_sum(:, i) = accel_sum(:, i) + im_1*(force_c + force_ic)
@@ -1020,6 +1027,7 @@ contains
     double precision                  ::  pre_fac_c
     integer                           ::  i, j, k, l, m, n
     logical                           ::  use_ic_idx
+    logical                           ::  ic_mirrored
     double precision, allocatable     ::  inv_mass(:)
     double precision, allocatable     ::  accel_sum(:, :)
 
@@ -1028,6 +1036,7 @@ contains
     ! Calculate_Acceleration_Particles_Generic).
     use_ic_idx = associated(ptr_Image_Charge_effect_idx)
     if (use_ic_idx) call ptr_Image_Charge_Prepare()
+    ic_mirrored = (ACC_Geometry() /= ACC_GEOM_TIP) ! See force_ic_N below
 
     ! Precompute the inverse masses once (O(N)) so the inner O(N^2) loops below
     ! do array loads instead of a division per pair.
@@ -1050,7 +1059,7 @@ contains
     !$OMP& PRIVATE(i, j, k, l, m, n, pos_1, pos_2, diff, r, inv_r3) &
     !$OMP& PRIVATE(force_E, force_c, force_ic, force_ic_N, force_ic_self, im_1, q_1, qd_1, im_2, q_2, pre_fac_c) &
     !$OMP& SHARED(nrElec, nrIon, particles_elec_pointer, particles_ion_pointer, particles_cur_pos, inv_mass, particles_species, ptr_field_E, box_dim) &
-    !$OMP& SHARED(ptr_Image_Charge_effect, ptr_Image_Charge_effect_idx, use_ic_idx, particles_charge, d) &
+    !$OMP& SHARED(ptr_Image_Charge_effect, ptr_Image_Charge_effect_idx, use_ic_idx, ic_mirrored, particles_charge, d) &
     !$OMP& SCHEDULE(DYNAMIC, 1) &
     !$OMP& REDUCTION(+:accel_sum)
 
@@ -1108,10 +1117,15 @@ contains
           force_ic = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
         end if
 
-        ! The image charge force of particle i on particle j is the same in the z-direction
-        ! but we reverse the x and y directions of the force due to symmetry.
-        force_ic_N(1:2) = -1.0d0*force_ic(1:2)
-        force_ic_N(3)   = +1.0d0*force_ic(3)
+        if (ic_mirrored) then
+          ! The image charge force of particle i on particle j is the same in the z-direction
+          ! but we reverse the x and y directions of the force due to symmetry.
+          force_ic_N(1:2) = -1.0d0*force_ic(1:2)
+          force_ic_N(3)   = +1.0d0*force_ic(3)
+        else
+          ! No such symmetry for the sphere at the top of the hyperboloid tip
+          force_ic_N = pre_fac_c * ptr_Image_Charge_effect(pos_2, pos_1)
+        end if
 
         accel_sum(:, j) = accel_sum(:, j) - force_c * im_2 + force_ic_N * im_2
         accel_sum(:, i) = accel_sum(:, i) + force_c * im_1 + force_ic   * im_1
@@ -1142,10 +1156,15 @@ contains
           force_ic = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
         end if
 
-        ! The image charge force of particle i on particle j is the same in the z-direction
-        ! but we reverse the x and y directions of the force due to symmetry.
-        force_ic_N(1:2) = -1.0d0*force_ic(1:2)
-        force_ic_N(3)   = +1.0d0*force_ic(3)
+        if (ic_mirrored) then
+          ! The image charge force of particle i on particle j is the same in the z-direction
+          ! but we reverse the x and y directions of the force due to symmetry.
+          force_ic_N(1:2) = -1.0d0*force_ic(1:2)
+          force_ic_N(3)   = +1.0d0*force_ic(3)
+        else
+          ! No such symmetry for the sphere at the top of the hyperboloid tip
+          force_ic_N = pre_fac_c * ptr_Image_Charge_effect(pos_2, pos_1)
+        end if
 
         accel_sum(:, n) = accel_sum(:, n) - force_c * im_2 + force_ic_N * im_2
         accel_sum(:, i) = accel_sum(:, i) + force_c * im_1 + force_ic   * im_1
@@ -1196,6 +1215,7 @@ contains
     double precision                  ::  pre_fac_c
     integer                           ::  i, j, k, l
     logical                           ::  use_ic_idx
+    logical                           ::  ic_mirrored
     double precision, allocatable     ::  inv_mass(:)
     double precision, allocatable     ::  accel_sum(:, :)
 
@@ -1204,6 +1224,7 @@ contains
     ! Calculate_Acceleration_Particles_Generic).
     use_ic_idx = associated(ptr_Image_Charge_effect_idx)
     if (use_ic_idx) call ptr_Image_Charge_Prepare()
+    ic_mirrored = (ACC_Geometry() /= ACC_GEOM_TIP) ! See force_ic_N below
 
     ! Precompute the inverse masses once (see Update_Elec_Acceleration)
     allocate(inv_mass(1:nrPart))
@@ -1225,7 +1246,7 @@ contains
     !$OMP& PRIVATE(i, j, k, l, pos_1, pos_2, diff, r, inv_r3) &
     !$OMP& PRIVATE(force_E, force_c, force_ic, force_ic_N, force_ic_self, im_1, q_1, qd_1, im_2, q_2, pre_fac_c) &
     !$OMP& SHARED(nrIon, particles_ion_pointer, particles_cur_pos, inv_mass, particles_species, ptr_field_E, box_dim) &
-    !$OMP& SHARED(ptr_Image_Charge_effect, ptr_Image_Charge_effect_idx, use_ic_idx, particles_charge, d) &
+    !$OMP& SHARED(ptr_Image_Charge_effect, ptr_Image_Charge_effect_idx, use_ic_idx, ic_mirrored, particles_charge, d) &
     !$OMP& SCHEDULE(DYNAMIC, 1) &
     !$OMP& REDUCTION(+:accel_sum)
 
@@ -1276,10 +1297,15 @@ contains
           force_ic = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
         end if
 
-        ! The image charge force of particle i on particle j is the same in the z-direction
-        ! but we reverse the x and y directions of the force due to symmetry.
-        force_ic_N(1:2) = -1.0d0*force_ic(1:2)
-        force_ic_N(3)   = +1.0d0*force_ic(3)
+        if (ic_mirrored) then
+          ! The image charge force of particle i on particle j is the same in the z-direction
+          ! but we reverse the x and y directions of the force due to symmetry.
+          force_ic_N(1:2) = -1.0d0*force_ic(1:2)
+          force_ic_N(3)   = +1.0d0*force_ic(3)
+        else
+          ! No such symmetry for the sphere at the top of the hyperboloid tip
+          force_ic_N = pre_fac_c * ptr_Image_Charge_effect(pos_2, pos_1)
+        end if
 
         accel_sum(:, j) = accel_sum(:, j) - force_c * im_2 + force_ic_N * im_2
         accel_sum(:, i) = accel_sum(:, i) + force_c * im_1 + force_ic   * im_1
@@ -1337,10 +1363,12 @@ contains
   ! The OpenMP pair loop evaluates the image charge force of a pair once, as
   ! ptr_Image_Charge_effect(pos_i, pos_j) with j > i, and applies it to
   ! particle j with the x and y components mirrored (see force_ic_N there).
-  ! The gather below replicates that exactly: for j > i it evaluates the
+  ! The planar gather below replicates that exactly: for j > i it evaluates the
   ! image charge effect at (pos_i, pos_j), and for j < i at (pos_j, pos_i)
-  ! with the x and y components of the result mirrored (sgn_xy), so both
-  ! code paths compute the same accelerations up to summation order.
+  ! with the x and y components of the result mirrored, so both code paths
+  ! compute the same accelerations up to summation order. The tip has no such
+  ! mirror symmetry: there both code paths evaluate each particle of the pair
+  ! on its own, i.e. always at (pos_i, pos_j) in the gather.
   !
   ! Each geometry has its own specialized parallel loop with the geometry
   ! field and image charge functions (field_E_planar / Force_Image_charges_v2
@@ -1366,13 +1394,13 @@ contains
     double precision :: af, sz, pre_E_tip, z_0_tip, Rsp_tip ! Tip geometry parameters
     double precision :: x_1, y_1, z_1, q_1, qd_1, im_1
     double precision :: x_2, y_2, z_2, q_2, pre_fac_c
-    double precision :: a_x, a_y, a_z, ic_x, ic_y, ic_z, sgn_xy
+    double precision :: a_x, a_y, a_z, ic_x, ic_y, ic_z
     double precision :: x_a, y_a, z_a, x_b, y_b, z_b ! Image charge pair roles
     double precision :: fE_x, fE_y, fE_z
     double precision :: diff_x, diff_y, diff_z, dxy2, z_ic
     double precision :: r, inv_r3
     double precision :: r_p, r_m, xi, eta, phi, pre_fac_xyz, fac_xy ! Tip field
-    double precision :: x_im, y_im, z_im, dis_a, tmp_dis_a, tmp_dis_b ! Tip image charge
+    double precision :: x_im, y_im, z_im, q_im ! Tip image charge
 
     Np = nrPart
     if (Np < 1) return
@@ -1522,28 +1550,14 @@ contains
         a_y = a_y + pre_fac_c*inv_r3*diff_y
         a_z = a_z + pre_fac_c*inv_r3*diff_z
 
-        ! Image charge force on particle i from the pair (i, j), evaluated
-        ! exactly like the OpenMP pair loop (see the comment above): always
-        ! at (a, b) with a the lower-indexed particle, mirrored in x and y
-        ! (sgn_xy) when the force acts on the higher-indexed particle.
+        ! Image charge force on particle i from the partner of particle j
         if (do_ic .eqv. .true.) then
-          if (j > i) then
-            x_a = x_1
-            y_a = y_1
-            z_a = z_1
-            x_b = x_2
-            y_b = y_2
-            z_b = z_2
-            sgn_xy = 1.0d0
-          else
-            x_a = x_2
-            y_a = y_2
-            z_a = z_2
-            x_b = x_1
-            y_b = y_1
-            z_b = z_1
-            sgn_xy = -1.0d0
-          end if
+          x_a = x_1
+          y_a = y_1
+          z_a = z_1
+          x_b = x_2
+          y_b = y_2
+          z_b = z_2
 
           ! Image charge effects of the sphere at the top of the tip
           ! (Sphere_IC_field inlined, see the include files for details).
@@ -1553,8 +1567,8 @@ contains
 ! allow(bad-quote-string)
 #include "acc_tip_ic_force.inc"
 
-          a_x = a_x + pre_fac_c*sgn_xy*ic_x
-          a_y = a_y + pre_fac_c*sgn_xy*ic_y
+          a_x = a_x + pre_fac_c*ic_x
+          a_y = a_y + pre_fac_c*ic_y
           a_z = a_z + pre_fac_c*ic_z
         end if
       end do
@@ -1862,7 +1876,7 @@ contains
     double precision :: diff_x, diff_y, diff_z, dxy2, z_ic
     double precision :: r, inv_r3
     double precision :: r_p, r_m, xi, eta, phi, pre_fac_xyz, fac_xy ! Tip field
-    double precision :: x_im, y_im, z_im, dis_a, tmp_dis_a, tmp_dis_b ! Tip image charge
+    double precision :: x_im, y_im, z_im, q_im ! Tip image charge
 #endif
 
     if (M < 1) return
@@ -2042,19 +2056,6 @@ contains
         y_1 = acc_batch_pos(2, m_i)
         z_1 = acc_batch_pos(3, m_i)
 
-        ! Unlike Calc_Field_at (and the pair loops), the image charge here is
-        ! that of the field point itself, so its position only depends on the
-        ! point: compute it once per (point, tile) instead of once per
-        ! particle in the loop below.
-        if (do_ic .eqv. .true.) then
-          x_a = x_1
-          y_a = y_1
-          z_a = z_1
-
-! allow(bad-quote-string)
-#include "acc_tip_image_point.inc"
-        end if
-
         f_x = 0.0d0
         f_y = 0.0d0
         f_z = 0.0d0
@@ -2084,13 +2085,17 @@ contains
           f_z = f_z + pre_fac_c*inv_r3*diff_z
 
           ! Field from the image charge in the sphere at the top of the tip
-          ! (Sphere_IC_field inlined, see the include files for details),
-          ! evaluated at the particle exactly like Calc_Field_at does.
+          ! (Sphere_IC_field inlined, see the include files for details).
           if (do_ic .eqv. .true.) then
-            x_b = x_2
+            x_a = x_1 ! Evaluate at the field point
+            y_a = y_1
+            z_a = z_1
+            x_b = x_2 ! The partner is that of particle j
             y_b = y_2
             z_b = z_2
 
+! allow(bad-quote-string)
+#include "acc_tip_image_point.inc"
 ! allow(bad-quote-string)
 #include "acc_tip_ic_force.inc"
 
