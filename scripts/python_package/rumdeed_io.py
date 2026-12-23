@@ -18,6 +18,10 @@
 #                              (one file per species, no section)
 #   planes-N.bin            -> Check_Planes in src/mod_verlet.F90
 #   init.bin                -> Write_Initial_Variables in src/main.F90
+#
+# It also reads two of the input files:
+#   work                    -> Read_work_function in src/mod_work_function.F90
+#   laser                   -> Read_laser_parameters in src/mod_photo_emission.f90
 
 import numpy as np
 import pandas as pd
@@ -275,3 +279,59 @@ def iter_position(filename='out/position.bin', int_size=None):
             if step is None:
                 return
             yield step, particles
+
+
+# ----------------------------------------------------------------
+# Input files. Fortran reads them with list-directed reads (FMT=*): every read
+# starts on a new line, continues on the next lines until it has all its values,
+# and ignores the rest of the last line. The values of one read can therefore
+# be on one line or on several lines.
+class _ListReader:
+    def __init__(self, filename):
+        self.filename = filename
+        with open(filename) as f:
+            self.lines = iter(f.read().splitlines())
+
+    # Read count values, like one Fortran read statement
+    def read(self, count):
+        values = []
+        while len(values) < count:
+            line = next(self.lines, None)
+            if line is None:
+                raise ValueError('{:s} ends before all its values are read'.format(self.filename))
+            for text in line.replace(',', ' ').split()[:count - len(values)]:
+                values.append(float(text.lower().replace('d', 'e')))
+        return values
+
+
+# Read the work function file. Returns a dictionary with the type of the model.
+# The checkerboard model (type 1) also has rows, columns and matrix, the work
+# function in eV as matrix[row, column].
+def read_work(filename='work'):
+    f = _ListReader(filename)
+    work = {'type': int(f.read(1)[0])}
+    if work['type'] == 1:
+        rows, columns = (int(n) for n in f.read(2))
+        work['rows'] = rows
+        work['columns'] = columns
+        work['matrix'] = np.array([f.read(columns) for _ in range(rows)])
+    return work
+
+
+# Read the laser file. Returns a dictionary with the three modes, the photon
+# energy and its standard deviation in eV, and the center and width (in time
+# steps) and the amplitude of the Gaussian pulse. The simulation only reads the
+# pulse if gauss_mode is 1, otherwise the file may leave it out (gives NaN).
+def read_laser(filename='laser'):
+    f = _ListReader(filename)
+    gauss_mode, laser_mode, photon_mode = (int(n) for n in f.read(3))
+    energy, variation = f.read(2)
+    try:
+        center, width, amplitude = f.read(3)
+    except ValueError:
+        if gauss_mode == 1:
+            raise
+        center = width = amplitude = np.nan
+    return {'gauss_mode': gauss_mode, 'laser_mode': laser_mode, 'photon_mode': photon_mode,
+            'energy': energy, 'variation': variation,
+            'center': center, 'width': width, 'amplitude': amplitude}
