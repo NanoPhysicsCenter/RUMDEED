@@ -37,24 +37,23 @@ contains
   ! par_species: The type of particle, search for species_elec in mod_global to see a list
   ! step: The current time step, i.e. when the particle is emitted
   ! emit: The number of the emitter that the particle came from
-  subroutine Add_Particle(par_pos, par_vel, par_species, step, emit, life, opt_sec)
+  ! added: .false. if the system is full and the particle was refused. Then
+  !        nrPart is not the slot of the new particle, and the caller must not
+  !        count or record it.
+  subroutine Add_Particle(par_pos, par_vel, par_species, step, emit, life, opt_sec, added)
     double precision, dimension(1:3), intent(in) :: par_pos,     par_vel
     integer, intent(in)                          :: par_species, step, emit, life
     integer, intent(in), optional                :: opt_sec
+    logical, intent(out), optional               :: added
     integer                                      :: sec
+    logical                                      :: has_room
     double precision, dimension(1:3)             :: par_accel
 
     ! Check if we have reach the maximum number of paticles allowed
-    if (nrPart+1 > MAX_PARTICLES) then
-      ! Count every dropped particle (the total is reported at the end of the
-      ! run) but only warn on the first one to avoid flooding the output.
-      nrPart_dropped = nrPart_dropped + 1
-      if (nrPart_dropped == 1) then
-        print '(a)', 'RUMDEED: WARNING MAX_PARTICLES REACHED. INCREASE MAX_PARTICLES'
-      end if
-      ! Add code to reallocate arrays to larger size?
-    else
+    has_room = Room_For_Particles(1)
+    if (present(added) .eqv. .true.) added = has_room
 
+    if (has_room .eqv. .true.) then
       if (present(opt_sec) .eqv. .true.) then
         if (opt_sec < 1) then
           ! Sections are numbered from 1. A non-positive section would be
@@ -178,6 +177,26 @@ contains
       ! end if
     end if
   end subroutine Add_Particle
+
+  ! ----------------------------------------------------------------------------
+  ! Check if n more particles fit into the system. If they do not, all n are
+  ! counted as dropped (the total is reported at the end of the run). Only the
+  ! first time prints a warning, to avoid flooding the output.
+  ! Events that add more than one particle use this to do all of it or nothing.
+  ! Thread safety: as for Add_Particle, and the particles must be added in the
+  ! same critical section.
+  logical function Room_For_Particles(n)
+    integer, intent(in) :: n
+
+    Room_For_Particles = (nrPart + n <= nrPart_max)
+    if (Room_For_Particles .eqv. .false.) then
+      if (nrPart_dropped == 0) then
+        print '(a)', 'RUMDEED: WARNING MAX_PARTICLES REACHED. INCREASE MAX_PARTICLES'
+      end if
+      nrPart_dropped = nrPart_dropped + n
+      ! Add code to reallocate arrays to larger size?
+    end if
+  end function Room_For_Particles
 
   ! ----------------------------------------------------------------------------
   ! Mark a particle for removal

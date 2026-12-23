@@ -707,6 +707,7 @@ subroutine Do_Field_Emission_Cylinder(step)
     double precision, dimension(1:3) :: F, n_vec
     integer                          :: s, sec, sec_b
     integer                          :: nrElecEmit
+    logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_pos, par_vel, old_pos
     !logical                          :: to_pause = .false.
 
@@ -781,7 +782,8 @@ subroutine Do_Field_Emission_Cylinder(step)
           !  pause
           !end if
 
-          call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec)
+          call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec, added=added)
+          if (added .eqv. .false.) cycle
 
           nrElecEmit = nrElecEmit + 1
           nrEmitted_emitters(emit) = nrEmitted_emitters(emit) + 1
@@ -816,6 +818,7 @@ subroutine Do_Field_Emission_Cylinder_simple(step)
   double precision, dimension(1:3) :: F, n_vec
   integer                          :: s, sec, sec_b
   integer                          :: nrElecEmit
+  logical                          :: added ! False if the system is full
   logical                          :: report_progress
   double precision, dimension(1:3) :: par_pos, par_vel, old_pos
   !logical                          :: to_pause = .false.
@@ -870,7 +873,8 @@ subroutine Do_Field_Emission_Cylinder_simple(step)
       else
 
         par_pos = par_pos + n_vec*length_scale_cyl
-        call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec)
+        call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, sec, added=added)
+        if (added .eqv. .false.) cycle
 
         nrElecEmit = nrElecEmit + 1
         nrEmitted_emitters(emit) = nrEmitted_emitters(emit) + 1

@@ -613,6 +613,7 @@ subroutine Do_Continuous_Ionization_ots(step,nrCollisions,nrIonizations)
   integer                           ::  nr_loop ! Number of particles when the loop starts
   integer                           ::  i
   double precision                  ::  rnd, alpha
+  logical                           ::  ionized
 
   nrCollisions = 0
   nrIonizations = 0
@@ -624,7 +625,7 @@ subroutine Do_Continuous_Ionization_ots(step,nrCollisions,nrIonizations)
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(i,elec_cur_pos,elec_prev_pos,elec_cur_vel,direct_vec,ejec_elec_pos,ejec_elec_vel,ion_pos,ion_vel) &
   !$OMP& PRIVATE(elec_energy,elec_cur_path,elec_cur_speed,newID,ionID,newSlot,E1,E2,collE,ejecE,inSpeed,outSpeed,newSpeed) &
-  !$OMP& PRIVATE(cross_tot,cross_ion,mean_path,rnd,alpha) &
+  !$OMP& PRIVATE(cross_tot,cross_ion,mean_path,rnd,alpha,ionized) &
   !$OMP& SHARED(nrPart,particles_elec_pointer,particles_species,particles_mask) &
   !$OMP& SHARED(particles_cur_pos,particles_prev_pos,particles_cur_vel) &
   !$OMP& SHARED(particles_cur_energy,particles_ion_cross_sec,particles_tot_cross_sec,nrID,step) &
@@ -670,72 +671,74 @@ subroutine Do_Continuous_Ionization_ots(step,nrCollisions,nrIonizations)
           call random_number(rnd)
           if (rnd < alpha) then ! Check if we ionize or not
 
-            ! --------------------- Energy conservation ---------------------
-            E1 = elec_energy ! Starting energy
-            E2 = E1 - N_bind ! Energy after ionization
-            call random_number(rnd)
-            collE = E2*rnd ! Energy of the colliding electron
-            ejecE = E2 - collE ! Energy of the ejected electron
-
-            ! --------------------- Colliding electron ----------------------
-            ! New direction
-            direct_vec = Get_Injected_Vec(elec_energy, elec_cur_vel)
-            direct_vec = direct_vec / norm2(direct_vec)
-            ! New velocity vector
-            particles_cur_vel(:, i) = direct_vec*sqrt(2.0d0*q_0*collE/m_0)
+            ! The whole event is done under one lock: nobody else can take the
+            ! places of the new electron and ion after the check that they fit,
+            ! or add a particle between them. In a full system the electron goes
+            ! on as if there was no collision.
+            ionized = .false.
             !$OMP CRITICAL
-            call Update_Collision_Data(i)
+            if (Room_For_Particles(2) .eqv. .true.) then
+              ! --------------------- Energy conservation ---------------------
+              E1 = elec_energy ! Starting energy
+              E2 = E1 - N_bind ! Energy after ionization
+              call random_number(rnd)
+              collE = E2*rnd ! Energy of the colliding electron
+              ejecE = E2 - collE ! Energy of the ejected electron
+
+              ! --------------------- Colliding electron ----------------------
+              ! New direction
+              direct_vec = Get_Injected_Vec(elec_energy, elec_cur_vel)
+              direct_vec = direct_vec / norm2(direct_vec)
+              ! New velocity vector
+              particles_cur_vel(:, i) = direct_vec*sqrt(2.0d0*q_0*collE/m_0)
+              call Update_Collision_Data(i)
+              ! Some variables for the file
+              inSpeed = elec_cur_speed
+              outSpeed = norm2(particles_cur_vel(:,i))
+
+              ! --------------------- Ejected electron ---------------------
+              ! New position
+              call random_number(ejec_elec_pos)
+              ejec_elec_pos = 2.0d0*(ejec_elec_pos - 0.5d0) ! allow negative_values
+              ejec_elec_pos = elec_cur_pos + ejec_elec_pos*length_scale
+              ! New direction
+              direct_vec = Get_Ejected_Vec(elec_energy, elec_energy, elec_cur_vel)
+              direct_vec = direct_vec / norm2(direct_vec)
+              ! New velocity vector
+              ejec_elec_vel = direct_vec*sqrt(2.0d0*q_0*ejecE/m_0)
+              ! Some data for the file
+              newSpeed = norm2(ejec_elec_vel)
+
+              ! ----------------------- Created ion -----------------------
+              call random_number(ion_pos)
+              ion_pos = 2.0d0*(ion_pos - 0.5d0) ! allow negative values
+              ion_pos = elec_cur_pos + ion_pos*length_scale
+              ion_vel = 0.0d0
+
+              ! --------------------- Ionization ---------------------------
+              ! Add the new electron to the system
+              newID = nrID
+              call Add_Particle(ejec_elec_pos, ejec_elec_vel, species_elec, step, ion_emitter, -1) ! Electron
+              ! Add_Particle appends the electron and increments nrPart, so nrPart is the
+              ! array slot it landed in. Update_Collision_Data indexes the particle arrays
+              ! by slot, while newID is the global particle-ID counter used for the output
+              ! files.
+              newSlot = nrPart
+              call Update_Collision_Data(newSlot)
+
+              ! Add the new positively charged ion to the system
+              ionID = nrID
+              call Add_Particle(ion_pos, ion_vel, species_ion, step, ion_emitter, step+ion_life_time) ! Ion
+              call Write_Ionization_Data(step,elec_cur_pos,inSpeed,outSpeed,newSpeed,0.0d0, &
+              & 0.0d0,i,newID,ionID,particles_emitter(i))
+
+              particles_emitter(i) = ion_emitter
+              ionized = .true.
+            end if
             !$OMP END CRITICAL
-            ! Some variables for the file
-            inSpeed = elec_cur_speed
-            outSpeed = norm2(particles_cur_vel(:,i))
 
-            ! --------------------- Ejected electron ---------------------
-            ! New position
-            call random_number(ejec_elec_pos)
-            ejec_elec_pos = 2.0d0*(ejec_elec_pos - 0.5d0) ! allow negative_values
-            ejec_elec_pos = elec_cur_pos + ejec_elec_pos*length_scale
-            ! New direction
-            direct_vec = Get_Ejected_Vec(elec_energy, elec_energy, elec_cur_vel)
-            direct_vec = direct_vec / norm2(direct_vec)
-            ! New velocity vector
-            ejec_elec_vel = direct_vec*sqrt(2.0d0*q_0*ejecE/m_0)
-            ! Some data for the file
-            newSpeed = norm2(ejec_elec_vel)
-
-            ! ----------------------- Created ion -----------------------
-            call random_number(ion_pos)
-            ion_pos = 2.0d0*(ion_pos - 0.5d0) ! allow negative values
-            ion_pos = elec_cur_pos + ion_pos*length_scale
-            ion_vel = 0.0d0
-
-            ! --------------------- Ionization ---------------------------
-            ! Add the new electron to the system
-            !$OMP CRITICAL
-            newID = nrID
-            call Add_Particle(ejec_elec_pos, ejec_elec_vel, species_elec, step, ion_emitter, -1) ! Electron
-            ! Add_Particle appends the electron and increments nrPart, so nrPart is the
-            ! array slot it landed in. Update_Collision_Data indexes the particle arrays
-            ! by slot, while newID is the global particle-ID counter used for the output
-            ! files. Both must stay inside this critical section so that no other thread
-            ! can add a particle in between.
-            newSlot = nrPart
-            call Update_Collision_Data(newSlot)
-            !$OMP END CRITICAL
-
-            ! Add the new positively charged ion to the system
-            !$OMP CRITICAL
-            ionID = nrID
-            call Add_Particle(ion_pos, ion_vel, species_ion, step, ion_emitter, step+ion_life_time) ! Ion
-            !$OMP END CRITICAL
-            !$OMP CRITICAL
-            call Write_Ionization_Data(step,elec_cur_pos,inSpeed,outSpeed,newSpeed,0.0d0, &
-            & 0.0d0,i,newID,ionID,particles_emitter(i))
-            !$OMP END CRITICAL
-
+            if (ionized .eqv. .false.) cycle elec
             nrIonizations = nrIonizations + 1
-
-            particles_emitter(i) = ion_emitter
           end if
 
           ! Update the number of collisions
@@ -765,6 +768,7 @@ subroutine Do_Continuous_Ionization_tts(step,nrCollisions,nrIonizations)
   integer                           ::  nr_loop ! Number of particles when the loop starts
   integer                           ::  i, k
   double precision                  ::  rnd, alpha
+  logical                           ::  ionized
 
   nrCollisions = 0
   nrIonizations = 0
@@ -776,7 +780,7 @@ subroutine Do_Continuous_Ionization_tts(step,nrCollisions,nrIonizations)
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(k,i,elec_cur_pos,elec_prev_pos,elec_cur_vel,direct_vec,ejec_elec_pos,ejec_elec_vel,ion_pos,ion_vel) &
   !$OMP& PRIVATE(elec_energy,elec_cur_path,elec_cur_speed,newID,ionID,newSlot,E1,E2,collE,ejecE,inSpeed,outSpeed,newSpeed) &
-  !$OMP& PRIVATE(cross_tot,cross_ion,mean_path,rnd,alpha) &
+  !$OMP& PRIVATE(cross_tot,cross_ion,mean_path,rnd,alpha,ionized) &
   !$OMP& SHARED(nrPart,nrElec,particles_elec_pointer,particles_species,particles_mask) &
   !$OMP& SHARED(particles_cur_pos,particles_prev_pos,particles_cur_vel) &
   !$OMP& SHARED(particles_cur_energy,particles_ion_cross_sec,particles_tot_cross_sec,nrID,step) &
@@ -826,70 +830,74 @@ subroutine Do_Continuous_Ionization_tts(step,nrCollisions,nrIonizations)
 
             ! print *, 'mean_path = ', mean_path, 'elec_cur_path = ', elec_cur_path
 
-            ! --------------------- Energy conservation ---------------------
-            E1 = elec_energy ! Starting energy
-            E2 = E1 - N_bind ! Energy after ionization
-            call random_number(rnd)
-            collE = E2*rnd ! Energy of the colliding electron
-            ejecE = E2 - collE ! Energy of the ejected electron
-
-            ! --------------------- Colliding electron ----------------------
-            ! New direction
-            direct_vec = Get_Injected_Vec(elec_energy, elec_cur_vel)
-            direct_vec = direct_vec / norm2(direct_vec)
-            ! New velocity vector
-            particles_cur_vel(:, i) = direct_vec*sqrt(2.0d0*q_0*collE/m_0)
-            call Update_Collision_Data(i)
-            ! Some variables for the file
-            inSpeed = elec_cur_speed
-            outSpeed = norm2(particles_cur_vel(:,i))
-
-            ! --------------------- Ejected electron ---------------------
-            ! New position
-            call random_number(ejec_elec_pos)
-            ejec_elec_pos = 2.0d0*(ejec_elec_pos - 0.5d0) ! allow negative_values
-            ejec_elec_pos = elec_cur_pos + ejec_elec_pos*length_scale
-            ! New direction
-            direct_vec = Get_Ejected_Vec(elec_energy, elec_energy, elec_cur_vel)
-            direct_vec = direct_vec / norm2(direct_vec)
-            ! New velocity vector
-            ejec_elec_vel = direct_vec*sqrt(2.0d0*q_0*ejecE/m_0)
-            ! Some data for the file
-            newSpeed = norm2(ejec_elec_vel)
-
-            ! ----------------------- Created ion -----------------------
-            call random_number(ion_pos)
-            ion_pos = 2.0d0*(ion_pos - 0.5d0) ! allow negative values
-            ion_pos = elec_cur_pos + ion_pos*length_scale
-            ion_vel = 0.0d0
-
-            ! --------------------- Ionization ---------------------------
-            ! Add the new electron to the system
+            ! The whole event is done under one lock: nobody else can take the
+            ! places of the new electron and ion after the check that they fit,
+            ! or add a particle between them. In a full system the electron goes
+            ! on as if there was no collision.
+            ionized = .false.
             !$OMP CRITICAL
-            newID = nrID
-            call Add_Particle(ejec_elec_pos, ejec_elec_vel, species_elec, step, ion_emitter, -1) ! Electron
-            ! Add_Particle appends the electron and increments nrPart, so nrPart is the
-            ! array slot it landed in. Update_Collision_Data indexes the particle arrays
-            ! by slot, while newID is the global particle-ID counter used for the output
-            ! files. Both must stay inside this critical section so that no other thread
-            ! can add a particle in between.
-            newSlot = nrPart
-            call Update_Collision_Data(newSlot)
+            if (Room_For_Particles(2) .eqv. .true.) then
+              ! --------------------- Energy conservation ---------------------
+              E1 = elec_energy ! Starting energy
+              E2 = E1 - N_bind ! Energy after ionization
+              call random_number(rnd)
+              collE = E2*rnd ! Energy of the colliding electron
+              ejecE = E2 - collE ! Energy of the ejected electron
+
+              ! --------------------- Colliding electron ----------------------
+              ! New direction
+              direct_vec = Get_Injected_Vec(elec_energy, elec_cur_vel)
+              direct_vec = direct_vec / norm2(direct_vec)
+              ! New velocity vector
+              particles_cur_vel(:, i) = direct_vec*sqrt(2.0d0*q_0*collE/m_0)
+              call Update_Collision_Data(i)
+              ! Some variables for the file
+              inSpeed = elec_cur_speed
+              outSpeed = norm2(particles_cur_vel(:,i))
+
+              ! --------------------- Ejected electron ---------------------
+              ! New position
+              call random_number(ejec_elec_pos)
+              ejec_elec_pos = 2.0d0*(ejec_elec_pos - 0.5d0) ! allow negative_values
+              ejec_elec_pos = elec_cur_pos + ejec_elec_pos*length_scale
+              ! New direction
+              direct_vec = Get_Ejected_Vec(elec_energy, elec_energy, elec_cur_vel)
+              direct_vec = direct_vec / norm2(direct_vec)
+              ! New velocity vector
+              ejec_elec_vel = direct_vec*sqrt(2.0d0*q_0*ejecE/m_0)
+              ! Some data for the file
+              newSpeed = norm2(ejec_elec_vel)
+
+              ! ----------------------- Created ion -----------------------
+              call random_number(ion_pos)
+              ion_pos = 2.0d0*(ion_pos - 0.5d0) ! allow negative values
+              ion_pos = elec_cur_pos + ion_pos*length_scale
+              ion_vel = 0.0d0
+
+              ! --------------------- Ionization ---------------------------
+              ! Add the new electron to the system
+              newID = nrID
+              call Add_Particle(ejec_elec_pos, ejec_elec_vel, species_elec, step, ion_emitter, -1) ! Electron
+              ! Add_Particle appends the electron and increments nrPart, so nrPart is the
+              ! array slot it landed in. Update_Collision_Data indexes the particle arrays
+              ! by slot, while newID is the global particle-ID counter used for the output
+              ! files.
+              newSlot = nrPart
+              call Update_Collision_Data(newSlot)
+
+              ! Add the new positively charged ion to the system
+              ionID = nrID
+              call Add_Particle(ion_pos, ion_vel, species_ion, step, ion_emitter, step+ion_life_time) ! Ion
+              call Write_Ionization_Data(step,elec_cur_pos,inSpeed,outSpeed,newSpeed,0.0d0, &
+              & 0.0d0,i,newID,ionID,particles_emitter(i))
+
+              particles_emitter(i) = ion_emitter
+              ionized = .true.
+            end if
             !$OMP END CRITICAL
 
-            ! Add the new positively charged ion to the system
-            !$OMP CRITICAL
-            ionID = nrID
-            call Add_Particle(ion_pos, ion_vel, species_ion, step, ion_emitter, step+ion_life_time) ! Ion
-            !$OMP END CRITICAL
-            !$OMP CRITICAL
-            call Write_Ionization_Data(step,elec_cur_pos,inSpeed,outSpeed,newSpeed,0.0d0, &
-            & 0.0d0,i,newID,ionID,particles_emitter(i))
-            !$OMP END CRITICAL
-
+            if (ionized .eqv. .false.) cycle elec
             nrIonizations = nrIonizations + 1
-
-            particles_emitter(i) = ion_emitter
           end if
 
           ! Update the number of collisions
@@ -912,6 +920,7 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
   double precision                  ::  elec_cur_speed, elec_energy, cur_dist2, ionization_dist
   ! Ionization
   logical                           ::  ionization, ionized
+  logical                           ::  can_ionize, is_full
   double precision                  ::  ion_rad2, ion_rad, E1, E2, collE, ejecE, inSpeed, outSpeed, newSpeed
   integer                           ::  newID, ionID, newSlot
   ! Polynomial solver
@@ -932,7 +941,7 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(i,j,atom_cur_pos,elec_cur_pos,elec_next_pos,elec_cur_vel,elec_cur_acc) &
   !$OMP& PRIVATE(ejec_elec_pos,ejec_elec_vel,ion_pos,ion_vel,relative_pos,direct_vec) &
-  !$OMP& PRIVATE(elec_cur_speed,elec_energy,cur_dist2,ionization_dist,ionization,ionized,ion_rad2,ion_rad) &
+  !$OMP& PRIVATE(elec_cur_speed,elec_energy,cur_dist2,ionization_dist,ionization,ionized,can_ionize,is_full,ion_rad2,ion_rad) &
   !$OMP& PRIVATE(E1,E2,collE,ejecE,inSpeed,outSpeed,newSpeed,newID,ionID,newSlot) &
   !$OMP& PRIVATE (a,b,cc,dd,e,t,t1_r,t1_i,t2_r,t2_i,t3_r,t3_i,t4_r,t4_i,root1,root2,root3,root4,code,rnd) &
   !$OMP& SHARED(nrPart,step,time_step,nrID,ion_life_time,particles_emitter,particles_step) &
@@ -1031,8 +1040,12 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
           ionized = .false.
           !$OMP CRITICAL(IONIZATION_EVENT)
           elec_energy = particles_cur_energy(j)
-          if ((particles_mask(i) .eqv. .true.) .and. (particles_mask(j) .eqv. .true.) &
-            & .and. (elec_energy >= N_bind)) then
+          can_ionize = (particles_mask(i) .and. particles_mask(j) .and. (elec_energy >= N_bind))
+          is_full = .false.
+          ! The atom keeps its place until the end of the step, so the new
+          ! electron and ion need two free ones.
+          if (can_ionize .eqv. .true.) is_full = .not. Room_For_Particles(2)
+          if ((can_ionize .eqv. .true.) .and. (is_full .eqv. .false.)) then
             ! Re-fetch the velocity: it changes if this electron already
             ! ionized another atom since it was read at the top of the loop.
             elec_cur_vel = particles_cur_vel(:,j)
@@ -1102,6 +1115,7 @@ subroutine Do_Discrete_Ionization_ots(step,nrIonizations)
             nrIonizations = nrIonizations + 1
             cycle atom ! The atom is gone, move on to the next one
           end if
+          if (is_full .eqv. .true.) cycle atom ! No room for the new particles
           ! The electron could no longer ionize; try the next one.
         end if
       end if
@@ -1121,6 +1135,7 @@ subroutine Do_Discrete_Ionization_tts(step,nrIonizations)
   double precision                  ::  elec_cur_speed, elec_energy, cur_dist2, ionization_dist
   ! Ionization
   logical                           ::  ionization, ionized
+  logical                           ::  can_ionize, is_full
   double precision                  ::  ion_rad2, ion_rad, E1, E2, collE, ejecE, inSpeed, outSpeed, newSpeed
   integer                           ::  newID, ionID, newSlot
   ! Polynomial solver
@@ -1137,7 +1152,7 @@ subroutine Do_Discrete_Ionization_tts(step,nrIonizations)
   !$OMP PARALLEL DO DEFAULT(NONE) &
   !$OMP& PRIVATE(i,j,k,l,atom_cur_pos,elec_cur_pos,elec_next_pos,elec_cur_vel,elec_cur_acc) &
   !$OMP& PRIVATE(ejec_elec_pos,ejec_elec_vel,ion_pos,ion_vel,relative_pos,direct_vec) &
-  !$OMP& PRIVATE(elec_cur_speed,elec_energy,cur_dist2,ionization_dist,ionization,ionized,ion_rad2,ion_rad) &
+  !$OMP& PRIVATE(elec_cur_speed,elec_energy,cur_dist2,ionization_dist,ionization,ionized,can_ionize,is_full,ion_rad2,ion_rad) &
   !$OMP& PRIVATE(E1,E2,collE,ejecE,inSpeed,outSpeed,newSpeed,newID,ionID,newSlot) &
   !$OMP& PRIVATE (a,b,cc,dd,e,t,t1_r,t1_i,t2_r,t2_i,t3_r,t3_i,t4_r,t4_i,root1,root2,root3,root4,code,rnd) &
   !$OMP& SHARED(nrAtom,nrElec,particles_atom_pointer,particles_elec_pointer) &
@@ -1235,8 +1250,12 @@ subroutine Do_Discrete_Ionization_tts(step,nrIonizations)
           ionized = .false.
           !$OMP CRITICAL(IONIZATION_EVENT)
           elec_energy = particles_cur_energy(j)
-          if ((particles_mask(i) .eqv. .true.) .and. (particles_mask(j) .eqv. .true.) &
-            & .and. (elec_energy >= N_bind)) then
+          can_ionize = (particles_mask(i) .and. particles_mask(j) .and. (elec_energy >= N_bind))
+          is_full = .false.
+          ! The atom keeps its place until the end of the step, so the new
+          ! electron and ion need two free ones.
+          if (can_ionize .eqv. .true.) is_full = .not. Room_For_Particles(2)
+          if ((can_ionize .eqv. .true.) .and. (is_full .eqv. .false.)) then
             ! Re-fetch the velocity: it changes if this electron already
             ! ionized another atom since it was read at the top of the loop.
             elec_cur_vel = particles_cur_vel(:,j)
@@ -1306,6 +1325,7 @@ subroutine Do_Discrete_Ionization_tts(step,nrIonizations)
             nrIonizations = nrIonizations + 1
             cycle atom ! The atom is gone, move on to the next one
           end if
+          if (is_full .eqv. .true.) cycle atom ! No room for the new particles
           ! The electron could no longer ionize; try the next one.
         end if
       end if

@@ -141,6 +141,7 @@ contains
     double precision, dimension(1:3) :: par_pos, par_vel ! Position and velocity of the electron to be emitted
     !double precision, allocatable, dimension(:) :: rnd
     integer                          :: i, j, s, nrElecEmit, n_r
+    logical                          :: added ! False if the system is full
     double precision                 :: A_f, D_f, n_s, n_add
     double precision                 :: len_x, len_y
     integer                          :: nr_x, nr_y
@@ -220,7 +221,7 @@ contains
     !!$OMP END SINGLE
 
     ! Loop over the electrons to be emitted.
-    !$OMP PARALLEL DO PRIVATE(s, par_pos, field, F, D_f, rnd, par_vel) REDUCTION(+:df_avg)
+    !$OMP PARALLEL DO PRIVATE(s, par_pos, field, F, D_f, rnd, par_vel, added) REDUCTION(+:df_avg)
     do s = 1, n_r
 
       par_pos(1:2) = Metro_algo_rec(30, emit)
@@ -253,10 +254,11 @@ contains
 
           ! Add a particle to the system
           par_vel = 0.0d0
-          call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
-
-          nrElecEmit = nrElecEmit + 1
-          nrEmitted_emitters(emit) = nrEmitted_emitters(emit) + 1
+          call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, added=added)
+          if (added .eqv. .true.) then
+            nrElecEmit = nrElecEmit + 1
+            nrEmitted_emitters(emit) = nrEmitted_emitters(emit) + 1
+          end if
           !call Add_Plane_Graph_emit(par_pos, step)
           !call Add_Plane_Graph_emitt_xy(par_pos)
         !$OMP END CRITICAL(EMIT_PAR)

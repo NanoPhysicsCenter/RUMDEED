@@ -801,6 +801,7 @@ subroutine Do_Field_Emission_Torus_simple(step)
     !integer                          :: sec, sec_b
     integer                          :: s
     integer                          :: nrElecEmit
+    logical                          :: added ! False if the system is full
     logical                          :: report_progress
     double precision, dimension(1:3) :: par_pos, par_vel, old_pos
     !logical                          :: to_pause = .false.
@@ -856,7 +857,8 @@ subroutine Do_Field_Emission_Torus_simple(step)
 
           par_pos = par_pos + n_vec*length_scale_torus ! Move the particle a bit away from the surface
           par_vel = 0.0d0
-          call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
+          call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, added=added)
+          if (added .eqv. .false.) cycle
           !print *, 'Emitted electron at position: ', par_pos
 
           nrElecEmit = nrElecEmit + 1

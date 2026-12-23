@@ -297,6 +297,7 @@ contains
   subroutine Do_Photo_Emission_Spot(step, emit)
     integer, intent(in)              :: step, emit
     integer                          :: nrElecEmit, nrTry
+    logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_pos, par_vel, field
     double precision                 :: p_eV
 
@@ -312,11 +313,6 @@ contains
       ! Check if we have reached the max number
       ! of electrons to be emitted
       if ((nrElecEmit >= maxElecEmit) .and. (maxElecEmit /= -1)) then
-        exit
-      end if
-
-      if (nrElec >= MAX_PARTICLES-1) then
-        print *, 'WARNING: Reached maximum number of electrons!!!'
         exit
       end if
 
@@ -354,7 +350,8 @@ contains
               cycle ! Skip emission when velocity mode is unknown (par_vel undefined)
             end if
 
-            call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
+            call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, added=added)
+            if (added .eqv. .false.) exit ! The system is full
 
             nrElecEmit = nrElecEmit + 1
             nrEmitted_emitters(emit) = nrEmitted_emitters(emit) + 1
@@ -454,6 +451,7 @@ contains
   subroutine Do_Photo_Emission_Circle(step, emit)
     integer, intent(in)              :: step,       emit
     integer                          :: nrElecEmit, nrTry
+    logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_pos, par_vel, field
     !double precision                :: r_e, theta_e
     double precision                 :: r_e, r_e2, r2, p_eV, schk_wf, schk_red
@@ -469,14 +467,6 @@ contains
       ! Check if we have reached the max number of electrons to be emitted,
       ! if we are using Gaussian limited emission.
       if ((nrElecEmit >= maxElecEmit) .and. (maxElecEmit /= -1)) then
-       exit
-      end if
-
-      ! Check if we have reached the maximum number of electrons.
-      ! If this happends then the parameter MAX_PARTICLES (in mod_gobal)
-      ! needs to be increased and the code recompiled.
-      if (nrElec >= MAX_PARTICLES-1) then
-       print *, 'WARNING: Reached maximum number of electrons!!!'
        exit
       end if
 
@@ -533,7 +523,8 @@ contains
             ! Speed needed to reach over the gap spacing. Includes image charge partners behind the cathode and annode but not the electric field.
             !par_vel(3) = q_0/(4.0d0*sqrt(pi*epsilon_0*epsilon_r*m_0))*(d-2.0d0*par_pos(3))/sqrt(d*par_pos(3)*(d-par_pos(3)))
 
-            call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
+            call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, added=added)
+            if (added .eqv. .false.) exit ! The system is full
 
             if (use_polarso .eqv. .true.) then
               print *, 'Recomputing Polarso field'
@@ -556,6 +547,7 @@ contains
   subroutine Do_Photo_Emission_Ring(step, emit)
     integer, intent(in)              :: step,       emit
     integer                          :: nrElecEmit, nrTry
+    logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_pos, par_vel, field
     !double precision                :: r_e, theta_e
     double precision                 :: oR_e, oR_e2, iR_e, iR_e2, t_e, r2, p_eV, schk_wf, schk_red
@@ -571,14 +563,6 @@ contains
       ! Check if we have reached the max number of electrons to be emitted,
       ! if we are using Gaussian limited emission.
       if ((nrElecEmit >= maxElecEmit) .and. (EmitGauss .eqv. .true.)) then
-       exit
-      end if
-
-      ! Check if we have reached the maximum number of electrons.
-      ! If this happends then the parameter MAX_PARTICLES (in mod_gobal)
-      ! needs to be increased and the code recompiled.
-      if (nrElec == MAX_PARTICLES-1) then
-       print *, 'WARNING: Reached maximum number of electrons!!!'
        exit
       end if
 
@@ -644,7 +628,8 @@ contains
             ! Speed needed to reach over the gap spacing. Includes image charge partners behind the cathode and annode but not the electric field.
             !par_vel(3) = q_0/(4.0d0*sqrt(pi*epsilon_0*epsilon_r*m_0))*(d-2.0d0*par_pos(3))/sqrt(d*par_pos(3)*(d-par_pos(3)))
 
-            call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
+            call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, added=added)
+            if (added .eqv. .false.) exit ! The system is full
 
             nrElecEmit = nrElecEmit + 1
             nrEmitted_emitters(emit) = nrEmitted_emitters(emit) + 1
@@ -662,6 +647,7 @@ contains
   subroutine Do_Photo_Emission_Rectangle(step, emit)
     integer, intent(in)              :: step,       emit
     integer                          :: nrElecEmit, nrTry
+    logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_pos,    par_vel, field
     double precision                 :: p_eV
 
@@ -676,11 +662,6 @@ contains
 
       ! Check if we have reached the max number of electrons to be emitted
       if ((nrElecEmit >= maxElecEmit) .and. (maxElecEmit /= -1)) then
-        exit
-      end if
-
-      if (nrElec >= MAX_PARTICLES-1) then
-        print *, 'WARNING: Reached maximum number of electrons!!!'
         exit
       end if
 
@@ -723,7 +704,8 @@ contains
               cycle ! Skip emission when velocity mode is unknown (par_vel undefined)
             end if
 
-            call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
+            call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, added=added)
+            if (added .eqv. .false.) exit ! The system is full
             ! print *, 'particle added at step = ', step
             ! print *, 'pos = ', par_pos
 
@@ -748,6 +730,7 @@ contains
   subroutine Do_Photo_Emission_Rectangle_Spot(step, emit)
     integer, intent(in)              :: step, emit
     integer                          :: nrElecEmit, nrTry
+    logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_pos, par_vel, field
     double precision                 :: p_eV
 
@@ -766,11 +749,6 @@ contains
         exit
       end if
 
-
-      if (nrElec >= MAX_PARTICLES-1) then
-        print *, 'WARNING: Reached maximum number of electrons!!!'
-        exit
-      end if
 
       call random_number(par_pos(1:2)) ! Gives a random number [0,1]
 
@@ -800,7 +778,8 @@ contains
               cycle ! Skip emission when velocity mode is unknown (par_vel undefined)
             end if
 
-            call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
+            call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, added=added)
+            if (added .eqv. .false.) exit ! The system is full
 
             !print *, 'field = ', field
             !pause

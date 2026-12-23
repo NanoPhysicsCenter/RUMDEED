@@ -55,6 +55,7 @@ a particle from one file to another.
 
 | **emitted.dt**
 | The file emitted.dt contains information about the number of particles emitted from the cathode.
+| A system with MAX_PARTICLES particles (set in **mod_global.F90**) is full and refuses new ones. The run goes on and reports the number of refused particles at the end. They are not counted here or in any other output file. An ionization needs room for both the new electron and the ion, otherwise it does not happen.
 | The data in the columns is
 
 .. list-table:: emitted.dt

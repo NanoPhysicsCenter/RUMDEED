@@ -180,6 +180,7 @@ contains
 subroutine Do_GTF_Emission_Tip(step)
   integer, intent(in)               :: step
   integer                           :: nrElecEmit, N_round, ndim, i, IFAIL
+  logical                           :: added ! False if the system is full
   double precision                  :: N_sup, xi, phi, F, D_f
   double precision, dimension(1:3)  :: par_pos, par_vel, surf_norm
 
@@ -201,8 +202,10 @@ subroutine Do_GTF_Emission_Tip(step)
       par_vel = 0.0d0 ! No initial velocity
 
       ! Add the particle to the system
-      call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1)
-      nrElecEmit = nrElecEmit + 1
+      call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1, added=added)
+      if (added .eqv. .true.) then
+        nrElecEmit = nrElecEmit + 1
+      end if
     end if
   end do
 
@@ -218,6 +221,7 @@ subroutine Do_Field_Emission_Tip_2(step)
   integer, intent(in)              :: step
   double precision, dimension(1:3) :: par_pos, par_vel
   integer                          :: nrElecEmit, emit
+  logical                          :: added ! False if the system is full
   double precision                 :: x, y
 
   nrElecEmit = 0
@@ -238,8 +242,10 @@ subroutine Do_Field_Emission_Tip_2(step)
   end if
 
   par_vel = 0.0d0
-  call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
-  nrElecEmit = nrElecEmit + 1
+  call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, added=added)
+  if (added .eqv. .true.) then
+    nrElecEmit = nrElecEmit + 1
+  end if
 
   posInit = posInit + nrElecEmit
   nrEmitted = nrEmitted + nrElecEmit
@@ -248,6 +254,7 @@ end subroutine Do_Field_Emission_Tip_2
 subroutine Do_Field_Emission_Tip(step)
   integer, intent(in)               :: step
   integer                           :: ndim, N_round, nrElecEmit
+  logical                           :: added ! False if the system is full
   integer                           :: i, s
   double precision, dimension(1:3)  :: par_pos, Field, par_vel, surf_norm
   double precision                  :: F, N_sup, xi, phi, D_f
@@ -309,8 +316,10 @@ subroutine Do_Field_Emission_Tip(step)
 
         !call Add_particle(par_pos, step)
         par_vel = 0.0d0
-        call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1)
-        nrElecEmit = nrElecEmit + 1
+        call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1, added=added)
+        if (added .eqv. .true.) then
+          nrElecEmit = nrElecEmit + 1
+        end if
 
         exit
       end if
@@ -328,6 +337,7 @@ end subroutine Do_Field_Emission_Tip
 subroutine Do_Photo_Emission_Tip(step)
   integer, intent(in)              :: step
   integer                          :: emit, nrElecEmit, nrTry
+  logical                          :: added ! False if the system is full
   double precision                 :: r_pos
   double precision                 :: xi, phi
   !double precision                 :: x, y, z
@@ -353,11 +363,6 @@ subroutine Do_Photo_Emission_Tip(step)
       exit
     end if
 
-
-    if (nrElec == MAX_PARTICLES-1) then
-      print *, 'WARNING: Reached maximum number of electrons!!!'
-      exit
-    end if
 
     call RANDOM_NUMBER(par_pos(1:2)) ! Gives a random number [0,1]
     ! Get random x and y coordinates
@@ -387,7 +392,8 @@ subroutine Do_Photo_Emission_Tip(step)
 
         ! Place 1 nm above plane
         par_vel = 0.0d0
-        call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1)
+        call Add_Particle(par_pos, par_vel, species_elec, step, emit, -1, added=added)
+        if (added .eqv. .false.) exit ! The system is full
 
         !print *, 'field = ', field
         !pause
@@ -415,6 +421,7 @@ end subroutine Do_Photo_Emission_Tip
     !double precision, dimension(1)   :: rnd
     double precision, allocatable, dimension(:) :: rnd
     integer                          :: i, j, s, IFAIL, nrElecEmit, n_r
+    logical                          :: added ! False if the system is full
     double precision                 :: A_f, D_f, n_s, F_avg, n_add
     double precision                 :: len_phi, len_xi
     integer                          :: nr_phi, nr_xi, ndim
@@ -507,9 +514,11 @@ end subroutine Do_Photo_Emission_Tip
         surf_norm = surface_normal(par_pos)
         par_pos = par_pos + surf_norm*length_scale
           par_vel = 0.0d0
-          call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1)
-          !nrElec = nrElec + 1
-          nrElecEmit = nrElecEmit + 1
+          call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1, added=added)
+          if (added .eqv. .true.) then
+            !nrElec = nrElec + 1
+            nrElecEmit = nrElecEmit + 1
+          end if
       end if
     end do
 
@@ -524,6 +533,7 @@ end subroutine Do_Photo_Emission_Tip
     integer, intent(in) :: step
     integer             :: i, j, s
     integer             :: nrElecEmit, ndim, n_addi, IFAIL
+    logical             :: added ! False if the system is full
     integer             :: nr_phi, nr_xi
     double precision    :: len_phi, len_xi
     double precision    :: n_s, F_avg, A_f, F, n_add, A_tot
@@ -599,8 +609,10 @@ end subroutine Do_Photo_Emission_Tip
 
           !call Add_particle(par_pos, step)
           par_vel = 0.0d0
-          call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1)
-          nrElecEmit = nrElecEmit + 1
+          call Add_Particle(par_pos, par_vel, species_elec, step, 1, -1, added=added)
+          if (added .eqv. .true.) then
+            nrElecEmit = nrElecEmit + 1
+          end if
 
           exit
         end if
