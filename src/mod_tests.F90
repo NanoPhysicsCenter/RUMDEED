@@ -282,6 +282,7 @@ contains
 
     print *, ''
     call Test_Planar_Specialized_Acceleration()
+    call Test_Planar_Image_Charge_Pairs()
 
     print *, ''
     call Test_Beeman_Kinematics()
@@ -1812,6 +1813,101 @@ contains
     print *, 'Planar specialized pair loop test finished'
     print *, ''
   end subroutine Test_Planar_Specialized_Acceleration
+
+  !-----------------------------------------------------------------------------
+  ! Every planar pair loop must give each particle the force from the image
+  ! charge partners of the others. The pair loops get the force on both
+  ! particles of a pair from one pass over the partners, where the same charge
+  ! partners (N_IC_MAX > 0) have opposite signs in z on the two particles. The
+  ! expected force is summed here partner by partner, independent of the
+  ! functions in mod_verlet.
+  subroutine Test_Planar_Image_Charge_Pairs()
+    integer, parameter          :: N_par = 4
+    double precision, parameter :: d_test = 100.0d0*length_scale
+    double precision, parameter :: V_test = 2.0d0 ! V
+    character(len=*), parameter :: loop_name(1:4) = (/ 'default       ', 'generic       ', &
+                                                     & 'specialized   ', 'two time steps' /)
+
+    double precision, dimension(1:3, 1:N_par) :: R, a_expected
+    double precision, dimension(1:3)          :: par_vel, field
+    double precision                          :: max_dev
+    integer, dimension(1:N_par)               :: species
+    integer                                   :: i, j, n, Nic, loop
+    character(len=64)                         :: label
+
+    print '(a)', 'Starting planar image charge pair test'
+
+    ! Spread over the gap, where the same charge partners matter the most. Both
+    ! species, so that all the pair loops of the two-time-step mode are used.
+    R(:, 1) = (/  0.0d0,  0.0d0, 20.0d0 /) * length_scale
+    R(:, 2) = (/ 10.0d0, -4.0d0, 80.0d0 /) * length_scale
+    R(:, 3) = (/ -7.0d0, 12.0d0, 45.0d0 /) * length_scale
+    R(:, 4) = (/  5.0d0,  9.0d0, 93.0d0 /) * length_scale
+    species = (/ species_elec, species_elec, species_ion, species_ion /)
+    par_vel = 0.0d0
+
+    do Nic = 0, 2
+      call Setup_Test_System(d_test, 0.25d-15, 100, V_test, .true., Nic)
+      ptr_field_E => field_E_planar
+      ptr_Image_Charge_effect => Force_Image_charges_v2
+      do i = 1, N_par
+        call Add_Particle(R(:, i), par_vel, species(i), 1, 1, -1)
+      end do
+
+      do i = 1, N_par
+        field = (/ 0.0d0, 0.0d0, -1.0d0*V_test/d_test /)
+        do j = 1, N_par
+          if (j == i) cycle
+          ! n = 0 is the particle itself and its partner below the cathode
+          do n = -Nic, Nic
+            field = field + Point_Charge_Field(R(3, j) + 2.0d0*n*d_test, particles_charge(j))
+            field = field + Point_Charge_Field(2.0d0*n*d_test - R(3, j), -1.0d0*particles_charge(j))
+          end do
+        end do
+        a_expected(:, i) = particles_charge(i)*field/particles_mass(i)
+      end do
+
+      do loop = 1, 4
+        particles_cur_accel(:, 1:nrPart) = 0.0d0
+        select case (loop)
+        case (1) ! The OpenACC kernel in OpenACC builds
+          call Calculate_Acceleration_Particles()
+        case (2)
+          call Calculate_Acceleration_Particles_Generic()
+        case (3)
+          call Calculate_Acceleration_Particles_Planar()
+        case default
+          atom_time_interval = 1
+          two_time_step = .true.
+          call Update_Elec_Acceleration()
+          call Update_Ion_Acceleration()
+          atom_time_interval = 0
+          two_time_step = .false.
+        end select
+
+        max_dev = 0.0d0
+        do i = 1, N_par
+          max_dev = max(max_dev, norm2(particles_cur_accel(:, i) - a_expected(:, i))/norm2(a_expected(:, i)))
+        end do
+        write(label, '(a, i0, a)') 'Planar image charge pairs: N_IC_MAX = ', Nic, ', '//trim(loop_name(loop))
+        call Assert_True(max_dev < 1.0d-9, trim(label))
+      end do
+    end do
+
+    print '(a)', 'Planar image charge pair test finished'
+
+  contains
+
+    ! Field at particle i from a charge q at the height z_q, at the x and y
+    ! coordinates of particle j
+    function Point_Charge_Field(z_q, q) result(E)
+      double precision, intent(in)     :: z_q, q
+      double precision, dimension(1:3) :: E, diff
+
+      diff = R(:, i) - (/ R(1, j), R(2, j), z_q /)
+      E = q/(4.0d0*pi*epsilon_0*epsilon_r) * diff/sqrt(sum(diff**2) + coulomb_softening**2)**3
+    end function Point_Charge_Field
+  end subroutine Test_Planar_Image_Charge_Pairs
 
   !-----------------------------------------------------------------------------
   ! Test the Fowler-Nordheim functions v_y, t_y and Escape_Prob in

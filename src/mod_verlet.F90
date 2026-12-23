@@ -744,8 +744,7 @@ contains
     double precision                 :: im_1, im_2
     double precision                 :: pre_fac_c
     integer                          :: i, j
-    logical                          :: use_ic_idx
-    logical                          :: ic_mirrored
+    integer                          :: geom
     double precision, allocatable    :: inv_mass(:)
     double precision, allocatable    :: accel_sum(:, :)
 
@@ -753,9 +752,8 @@ contains
     ! of a source particle from tabulated data. That interpolation depends
     ! only on the source particle, so it is done once per particle here
     ! instead of once per pair in the O(N^2) loop below.
-    use_ic_idx = associated(ptr_Image_Charge_effect_idx)
-    if (use_ic_idx) call ptr_Image_Charge_Prepare()
-    ic_mirrored = (ACC_Geometry() /= ACC_GEOM_TIP) ! See force_ic_N below
+    if (associated(ptr_Image_Charge_effect_idx)) call ptr_Image_Charge_Prepare()
+    geom = ACC_Geometry() ! For Image_Charge_Pair
 
     ! Precompute the inverse masses once (O(N)) so the inner O(N^2) loop below
     ! does array loads instead of a division per pair.
@@ -779,7 +777,7 @@ contains
     !$OMP PARALLEL DO DEFAULT(NONE) PRIVATE(i, j, pos_1, pos_2, diff, r, inv_r3) &
     !$OMP& PRIVATE(force_E, force_c, force_ic, force_ic_N, force_ic_self, im_1, q_1, qd_1, im_2, q_2, pre_fac_c) &
     !$OMP& SHARED(nrPart, particles_cur_pos, particles_mass, inv_mass, particles_species, ptr_field_E, box_dim) &
-    !$OMP& SHARED(ptr_Image_Charge_effect, ptr_Image_Charge_effect_idx, use_ic_idx, ic_mirrored, particles_charge, d) &
+    !$OMP& SHARED(geom, particles_charge, d) &
     !$OMP& SCHEDULE(DYNAMIC, 1) &
     !$OMP& REDUCTION(+:accel_sum)
     do i = 1, nrPart
@@ -841,23 +839,10 @@ contains
         inv_r3 = 1.0d0 / (r*r*r)
         force_c = (pre_fac_c*inv_r3) * diff
 
-        ! Do image charge. The kd-tree geometries serve the interpolated
-        ! image charges of particle j from the per-particle cache.
-        if (use_ic_idx) then
-          force_ic = pre_fac_c * ptr_Image_Charge_effect_idx(pos_1, j)
-        else
-          force_ic = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
-        end if
-
-        if (ic_mirrored) then
-          ! The image charge force of particle i on particle j is the same in the z-direction
-          ! but we reverse the x and y directions of the force due to symmetry.
-          force_ic_N(1:2) = -1.0d0*force_ic(1:2)
-          force_ic_N(3)   = +1.0d0*force_ic(3)
-        else
-          ! No such symmetry for the sphere at the top of the hyperboloid tip
-          force_ic_N = pre_fac_c * ptr_Image_Charge_effect(pos_2, pos_1)
-        end if
+        ! Do image charge, on particle i (force_ic) and on particle j (force_ic_N)
+        call Image_Charge_Pair(geom, pos_1, pos_2, j, force_ic, force_ic_N)
+        force_ic   = pre_fac_c * force_ic
+        force_ic_N = pre_fac_c * force_ic_N
 
         accel_sum(:, j) = accel_sum(:, j) + im_2*(force_ic_N - force_c)
         accel_sum(:, i) = accel_sum(:, i) + im_1*(force_c + force_ic)
@@ -872,6 +857,51 @@ contains
   end subroutine Calculate_Acceleration_Particles_Generic
 
   ! ----------------------------------------------------------------------------
+  ! Image charge effects of a pair of particles on each other, for the pair
+  ! loops that go through the procedure pointers:
+  !   ic_1  the effect at pos_1 of the partners of the particle at pos_2
+  !   ic_2  the effect at pos_2 of the partners of the particle at pos_1
+  ! both without q_1*q_2/(4*pi*epsilon_0). Called inside parallel regions.
+  subroutine Image_Charge_Pair(geom, pos_1, pos_2, idx_2, ic_1, ic_2)
+    integer, intent(in)                           :: geom ! From ACC_Geometry
+    double precision, dimension(1:3), intent(in)  :: pos_1, pos_2
+    integer, intent(in)                           :: idx_2 ! Index of the particle at pos_2
+    double precision, dimension(1:3), intent(out) :: ic_1, ic_2
+
+    double precision :: diff_x, diff_y, diff_z, dxy2, z_a, z_b, z_ic, r, inv_r3
+    double precision :: ic_x, ic_y, ic_z, ic_z_same, ic_z_rev, d_loc
+    integer          :: n, Nic
+
+    if (associated(ptr_Image_Charge_effect_idx)) then
+      ! The kd-tree geometries serve the interpolated image charges of the
+      ! source from the per-particle cache. The effect on the other particle is
+      ! approximated by reversing the x and y directions.
+      ic_1 = ptr_Image_Charge_effect_idx(pos_1, idx_2)
+      ic_2(1:2) = -1.0d0*ic_1(1:2)
+      ic_2(3)   = +1.0d0*ic_1(3)
+    else if ((geom == ACC_GEOM_PLANAR) .and. (image_charge .eqv. .true.)) then
+      ! One pass over the partners gives both effects (Force_Image_charges_v2 inlined)
+      d_loc = d
+      Nic = N_ic_max
+      diff_x = pos_1(1) - pos_2(1)
+      diff_y = pos_1(2) - pos_2(2)
+      dxy2 = diff_x**2 + diff_y**2
+      z_a = pos_1(3)
+      z_b = pos_2(3)
+
+! allow(bad-quote-string)
+#include "acc_ic_planar_series.inc"
+
+      ic_1 = (/  ic_x,  ic_y, ic_z /)
+      ic_2 = (/ -ic_x, -ic_y, ic_z_rev /)
+    else
+      ! No symmetry to use, e.g. for the sphere at the top of the hyperboloid tip
+      ic_1 = ptr_Image_Charge_effect(pos_1, pos_2)
+      ic_2 = ptr_Image_Charge_effect(pos_2, pos_1)
+    end if
+  end subroutine Image_Charge_Pair
+
+  ! ----------------------------------------------------------------------------
   ! Specialized version of the generic pair loop for the planar geometry
   ! (field_E_planar + Force_Image_charges_v2, the ACC_GEOM_PLANAR dispatch
   ! condition). The generic loop calls the geometry procedure pointers once
@@ -879,14 +909,15 @@ contains
   ! the vacuum field is the constant (0, 0, E_z) and the image charge series
   ! is inlined from acc_ic_planar_series.inc — the same include the OpenACC
   ! kernels use, so each formula is written out once. The pair bookkeeping
-  ! (Coulomb reaction -F on particle j, image charge force on j mirrored in
-  ! x and y) is identical to the generic loop.
+  ! (Coulomb reaction -F on particle j, image charge force on j from the same
+  ! pass over the partners) is identical to the generic loop.
   subroutine Calculate_Acceleration_Particles_Planar()
     double precision              :: x_1, y_1, z_1, q_1, qd_1, im_1, im_2
     double precision              :: x_2, y_2, z_2, q_2, pre_fac_c
     double precision              :: a_x, a_y, a_z    ! Force sum on particle i
     double precision              :: fc_x, fc_y, fc_z ! Coulomb force of the pair
     double precision              :: ic_x, ic_y, ic_z ! Image charge sum of the pair
+    double precision              :: ic_z_same, ic_z_rev ! ic_z_rev is the z component on particle j
     double precision              :: diff_x, diff_y, diff_z, dxy2, z_ic, z_a, z_b
     double precision              :: r, inv_r3
     double precision              :: Ez_loc, d_loc
@@ -917,7 +948,7 @@ contains
     ! We do not use GUIDED scheduling in OpenMP here because the inner loop changes size.
     !$OMP PARALLEL DO DEFAULT(NONE) &
     !$OMP& PRIVATE(i, j, n, x_1, y_1, z_1, q_1, qd_1, im_1, im_2, x_2, y_2, z_2, q_2, pre_fac_c) &
-    !$OMP& PRIVATE(a_x, a_y, a_z, fc_x, fc_y, fc_z, ic_x, ic_y, ic_z) &
+    !$OMP& PRIVATE(a_x, a_y, a_z, fc_x, fc_y, fc_z, ic_x, ic_y, ic_z, ic_z_same, ic_z_rev) &
     !$OMP& PRIVATE(diff_x, diff_y, diff_z, dxy2, z_ic, z_a, z_b, r, inv_r3) &
     !$OMP& SHARED(nrPart, particles_cur_pos, particles_charge, particles_species, inv_mass) &
     !$OMP& SHARED(Ez_loc, d_loc, Nic, do_ic) &
@@ -979,6 +1010,7 @@ contains
           ic_x = 0.0d0
           ic_y = 0.0d0
           ic_z = 0.0d0
+          ic_z_rev = 0.0d0
         end if
 
         ! Force on particle i
@@ -987,10 +1019,11 @@ contains
         a_z = a_z + fc_z + pre_fac_c*ic_z
 
         ! Reaction on particle j: -F for the Coulomb part; the image charge
-        ! force is the same in z with the x and y directions reversed
+        ! force has the x and y directions reversed and its own z component
+        ! (see acc_ic_planar_series.inc)
         accel_sum(1, j) = accel_sum(1, j) + im_2*(-pre_fac_c*ic_x - fc_x)
         accel_sum(2, j) = accel_sum(2, j) + im_2*(-pre_fac_c*ic_y - fc_y)
-        accel_sum(3, j) = accel_sum(3, j) + im_2*( pre_fac_c*ic_z - fc_z)
+        accel_sum(3, j) = accel_sum(3, j) + im_2*( pre_fac_c*ic_z_rev - fc_z)
       end do
 
       ! Add the vacuum electric field (field_E_planar), F = q*(0, 0, E_z),
@@ -1026,17 +1059,15 @@ contains
     double precision                  ::  im_1, im_2
     double precision                  ::  pre_fac_c
     integer                           ::  i, j, k, l, m, n
-    logical                           ::  use_ic_idx
-    logical                           ::  ic_mirrored
+    integer                           ::  geom
     double precision, allocatable     ::  inv_mass(:)
     double precision, allocatable     ::  accel_sum(:, :)
 
     ! Interpolate the image charges of the kd-tree geometries once per
     ! particle instead of once per pair (see
     ! Calculate_Acceleration_Particles_Generic).
-    use_ic_idx = associated(ptr_Image_Charge_effect_idx)
-    if (use_ic_idx) call ptr_Image_Charge_Prepare()
-    ic_mirrored = (ACC_Geometry() /= ACC_GEOM_TIP) ! See force_ic_N below
+    if (associated(ptr_Image_Charge_effect_idx)) call ptr_Image_Charge_Prepare()
+    geom = ACC_Geometry() ! For Image_Charge_Pair
 
     ! Precompute the inverse masses once (O(N)) so the inner O(N^2) loops below
     ! do array loads instead of a division per pair.
@@ -1059,7 +1090,7 @@ contains
     !$OMP& PRIVATE(i, j, k, l, m, n, pos_1, pos_2, diff, r, inv_r3) &
     !$OMP& PRIVATE(force_E, force_c, force_ic, force_ic_N, force_ic_self, im_1, q_1, qd_1, im_2, q_2, pre_fac_c) &
     !$OMP& SHARED(nrElec, nrIon, particles_elec_pointer, particles_ion_pointer, particles_cur_pos, inv_mass, particles_species, ptr_field_E, box_dim) &
-    !$OMP& SHARED(ptr_Image_Charge_effect, ptr_Image_Charge_effect_idx, use_ic_idx, ic_mirrored, particles_charge, d) &
+    !$OMP& SHARED(geom, particles_charge, d) &
     !$OMP& SCHEDULE(DYNAMIC, 1) &
     !$OMP& REDUCTION(+:accel_sum)
 
@@ -1110,22 +1141,10 @@ contains
         inv_r3 = 1.0d0 / (r*r*r)
         force_c = (pre_fac_c*inv_r3) * diff
 
-        ! Do image charge (per-particle cache for the kd-tree geometries)
-        if (use_ic_idx) then
-          force_ic = pre_fac_c * ptr_Image_Charge_effect_idx(pos_1, j)
-        else
-          force_ic = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
-        end if
-
-        if (ic_mirrored) then
-          ! The image charge force of particle i on particle j is the same in the z-direction
-          ! but we reverse the x and y directions of the force due to symmetry.
-          force_ic_N(1:2) = -1.0d0*force_ic(1:2)
-          force_ic_N(3)   = +1.0d0*force_ic(3)
-        else
-          ! No such symmetry for the sphere at the top of the hyperboloid tip
-          force_ic_N = pre_fac_c * ptr_Image_Charge_effect(pos_2, pos_1)
-        end if
+        ! Do image charge, on particle i (force_ic) and on particle j (force_ic_N)
+        call Image_Charge_Pair(geom, pos_1, pos_2, j, force_ic, force_ic_N)
+        force_ic   = pre_fac_c * force_ic
+        force_ic_N = pre_fac_c * force_ic_N
 
         accel_sum(:, j) = accel_sum(:, j) - force_c * im_2 + force_ic_N * im_2
         accel_sum(:, i) = accel_sum(:, i) + force_c * im_1 + force_ic   * im_1
@@ -1149,22 +1168,10 @@ contains
         inv_r3 = 1.0d0 / (r*r*r)
         force_c = (pre_fac_c*inv_r3) * diff
 
-        ! Do image charge (per-particle cache for the kd-tree geometries)
-        if (use_ic_idx) then
-          force_ic = pre_fac_c * ptr_Image_Charge_effect_idx(pos_1, n)
-        else
-          force_ic = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
-        end if
-
-        if (ic_mirrored) then
-          ! The image charge force of particle i on particle j is the same in the z-direction
-          ! but we reverse the x and y directions of the force due to symmetry.
-          force_ic_N(1:2) = -1.0d0*force_ic(1:2)
-          force_ic_N(3)   = +1.0d0*force_ic(3)
-        else
-          ! No such symmetry for the sphere at the top of the hyperboloid tip
-          force_ic_N = pre_fac_c * ptr_Image_Charge_effect(pos_2, pos_1)
-        end if
+        ! Do image charge, on particle i (force_ic) and on particle n (force_ic_N)
+        call Image_Charge_Pair(geom, pos_1, pos_2, n, force_ic, force_ic_N)
+        force_ic   = pre_fac_c * force_ic
+        force_ic_N = pre_fac_c * force_ic_N
 
         accel_sum(:, n) = accel_sum(:, n) - force_c * im_2 + force_ic_N * im_2
         accel_sum(:, i) = accel_sum(:, i) + force_c * im_1 + force_ic   * im_1
@@ -1214,17 +1221,15 @@ contains
     double precision                  ::  im_1, im_2
     double precision                  ::  pre_fac_c
     integer                           ::  i, j, k, l
-    logical                           ::  use_ic_idx
-    logical                           ::  ic_mirrored
+    integer                           ::  geom
     double precision, allocatable     ::  inv_mass(:)
     double precision, allocatable     ::  accel_sum(:, :)
 
     ! Interpolate the image charges of the kd-tree geometries once per
     ! particle instead of once per pair (see
     ! Calculate_Acceleration_Particles_Generic).
-    use_ic_idx = associated(ptr_Image_Charge_effect_idx)
-    if (use_ic_idx) call ptr_Image_Charge_Prepare()
-    ic_mirrored = (ACC_Geometry() /= ACC_GEOM_TIP) ! See force_ic_N below
+    if (associated(ptr_Image_Charge_effect_idx)) call ptr_Image_Charge_Prepare()
+    geom = ACC_Geometry() ! For Image_Charge_Pair
 
     ! Precompute the inverse masses once (see Update_Elec_Acceleration)
     allocate(inv_mass(1:nrPart))
@@ -1246,7 +1251,7 @@ contains
     !$OMP& PRIVATE(i, j, k, l, pos_1, pos_2, diff, r, inv_r3) &
     !$OMP& PRIVATE(force_E, force_c, force_ic, force_ic_N, force_ic_self, im_1, q_1, qd_1, im_2, q_2, pre_fac_c) &
     !$OMP& SHARED(nrIon, particles_ion_pointer, particles_cur_pos, inv_mass, particles_species, ptr_field_E, box_dim) &
-    !$OMP& SHARED(ptr_Image_Charge_effect, ptr_Image_Charge_effect_idx, use_ic_idx, ic_mirrored, particles_charge, d) &
+    !$OMP& SHARED(geom, particles_charge, d) &
     !$OMP& SCHEDULE(DYNAMIC, 1) &
     !$OMP& REDUCTION(+:accel_sum)
 
@@ -1290,22 +1295,10 @@ contains
         inv_r3 = 1.0d0 / (r*r*r)
         force_c = (pre_fac_c*inv_r3) * diff
 
-        ! Do image charge (per-particle cache for the kd-tree geometries)
-        if (use_ic_idx) then
-          force_ic = pre_fac_c * ptr_Image_Charge_effect_idx(pos_1, j)
-        else
-          force_ic = pre_fac_c * ptr_Image_Charge_effect(pos_1, pos_2)
-        end if
-
-        if (ic_mirrored) then
-          ! The image charge force of particle i on particle j is the same in the z-direction
-          ! but we reverse the x and y directions of the force due to symmetry.
-          force_ic_N(1:2) = -1.0d0*force_ic(1:2)
-          force_ic_N(3)   = +1.0d0*force_ic(3)
-        else
-          ! No such symmetry for the sphere at the top of the hyperboloid tip
-          force_ic_N = pre_fac_c * ptr_Image_Charge_effect(pos_2, pos_1)
-        end if
+        ! Do image charge, on particle i (force_ic) and on particle j (force_ic_N)
+        call Image_Charge_Pair(geom, pos_1, pos_2, j, force_ic, force_ic_N)
+        force_ic   = pre_fac_c * force_ic
+        force_ic_N = pre_fac_c * force_ic_N
 
         accel_sum(:, j) = accel_sum(:, j) - force_c * im_2 + force_ic_N * im_2
         accel_sum(:, i) = accel_sum(:, i) + force_c * im_1 + force_ic   * im_1
@@ -1360,15 +1353,8 @@ contains
   ! twice the flops, but embarrassingly parallel and race free, which is the
   ! standard formulation for N-body kernels on GPUs.
   !
-  ! The OpenMP pair loop evaluates the image charge force of a pair once, as
-  ! ptr_Image_Charge_effect(pos_i, pos_j) with j > i, and applies it to
-  ! particle j with the x and y components mirrored (see force_ic_N there).
-  ! The planar gather below replicates that exactly: for j > i it evaluates the
-  ! image charge effect at (pos_i, pos_j), and for j < i at (pos_j, pos_i)
-  ! with the x and y components of the result mirrored, so both code paths
-  ! compute the same accelerations up to summation order. The tip has no such
-  ! mirror symmetry: there both code paths evaluate each particle of the pair
-  ! on its own, i.e. always at (pos_i, pos_j) in the gather.
+  ! The image charge effect is evaluated at (pos_i, pos_j) for every j, so both
+  ! code paths compute the same accelerations up to summation order.
   !
   ! Each geometry has its own specialized parallel loop with the geometry
   ! field and image charge functions (field_E_planar / Force_Image_charges_v2
@@ -1394,7 +1380,7 @@ contains
     double precision :: af, sz, pre_E_tip, z_0_tip, Rsp_tip ! Tip geometry parameters
     double precision :: x_1, y_1, z_1, q_1, qd_1, im_1
     double precision :: x_2, y_2, z_2, q_2, pre_fac_c
-    double precision :: a_x, a_y, a_z, ic_x, ic_y, ic_z
+    double precision :: a_x, a_y, a_z, ic_x, ic_y, ic_z, ic_z_same, ic_z_rev
     double precision :: x_a, y_a, z_a, x_b, y_b, z_b ! Image charge pair roles
     double precision :: fE_x, fE_y, fE_z
     double precision :: diff_x, diff_y, diff_z, dxy2, z_ic
@@ -1476,22 +1462,12 @@ contains
         a_y = a_y + pre_fac_c*inv_r3*diff_y
         a_z = a_z + pre_fac_c*inv_r3*diff_z
 
-        ! Image charge force on particle i from the pair (i, j), evaluated
-        ! exactly like the OpenMP pair loop (see the comment above). The
-        ! planar image charge partners share the x and y coordinates of
-        ! their source, so only the z coordinates need the (a, b) roles:
-        ! z_a is the evaluation height and the partners are those of z_b.
-        ! Mirroring diff_x/diff_y (evaluating at b instead of a) combined
-        ! with mirroring the result cancels for x and y, so diff_x, diff_y
-        ! and dxy2 from the Coulomb part above are reused unchanged.
+        ! Image charge force on particle i from the partners of particle j. They
+        ! share the x and y coordinates of their source, so diff_x, diff_y and
+        ! dxy2 from the Coulomb part above are reused.
         if (do_ic .eqv. .true.) then
-          if (j > i) then
-            z_a = z_1
-            z_b = z_2
-          else
-            z_a = z_2
-            z_b = z_1
-          end if
+          z_a = z_1 ! Evaluate at particle i
+          z_b = z_2 ! The partners are those of particle j
 
 ! allow(bad-quote-string)
 #include "acc_ic_planar_series.inc"
@@ -1870,7 +1846,7 @@ contains
     double precision :: af, sz, pre_E_tip, z_0_tip, Rsp_tip ! Tip geometry parameters
     double precision :: x_1, y_1, z_1
     double precision :: x_2, y_2, z_2, pre_fac_c
-    double precision :: f_x, f_y, f_z, ic_x, ic_y, ic_z
+    double precision :: f_x, f_y, f_z, ic_x, ic_y, ic_z, ic_z_same, ic_z_rev
     double precision :: x_a, y_a, z_a, x_b, y_b, z_b ! Image charge pair roles
     double precision :: fE_x, fE_y, fE_z
     double precision :: diff_x, diff_y, diff_z, dxy2, z_ic
