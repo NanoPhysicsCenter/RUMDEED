@@ -840,7 +840,7 @@ contains
         force_c = (pre_fac_c*inv_r3) * diff
 
         ! Do image charge, on particle i (force_ic) and on particle j (force_ic_N)
-        call Image_Charge_Pair(geom, pos_1, pos_2, j, force_ic, force_ic_N)
+        call Image_Charge_Pair(geom, pos_1, pos_2, i, j, force_ic, force_ic_N)
         force_ic   = pre_fac_c * force_ic
         force_ic_N = pre_fac_c * force_ic_N
 
@@ -862,10 +862,10 @@ contains
   !   ic_1  the effect at pos_1 of the partners of the particle at pos_2
   !   ic_2  the effect at pos_2 of the partners of the particle at pos_1
   ! both without q_1*q_2/(4*pi*epsilon_0). Called inside parallel regions.
-  subroutine Image_Charge_Pair(geom, pos_1, pos_2, idx_2, ic_1, ic_2)
+  subroutine Image_Charge_Pair(geom, pos_1, pos_2, idx_1, idx_2, ic_1, ic_2)
     integer, intent(in)                           :: geom ! From ACC_Geometry
     double precision, dimension(1:3), intent(in)  :: pos_1, pos_2
-    integer, intent(in)                           :: idx_2 ! Index of the particle at pos_2
+    integer, intent(in)                           :: idx_1, idx_2 ! Indices of the particles
     double precision, dimension(1:3), intent(out) :: ic_1, ic_2
 
     double precision :: diff_x, diff_y, diff_z, dxy2, z_a, z_b, z_ic, r, inv_r3
@@ -873,12 +873,11 @@ contains
     integer          :: n, Nic
 
     if (associated(ptr_Image_Charge_effect_idx)) then
-      ! The kd-tree geometries serve the interpolated image charges of the
-      ! source from the per-particle cache. The effect on the other particle is
-      ! approximated by reversing the x and y directions.
+      ! The kd-tree geometries serve the interpolated image charges of each
+      ! source from the per-particle cache. The two particles have different
+      ! image charges and there is no symmetry between the effects.
       ic_1 = ptr_Image_Charge_effect_idx(pos_1, idx_2)
-      ic_2(1:2) = -1.0d0*ic_1(1:2)
-      ic_2(3)   = +1.0d0*ic_1(3)
+      ic_2 = ptr_Image_Charge_effect_idx(pos_2, idx_1)
     else if ((geom == ACC_GEOM_PLANAR) .and. (image_charge .eqv. .true.)) then
       ! One pass over the partners gives both effects (Force_Image_charges_v2 inlined)
       d_loc = d
@@ -1142,7 +1141,7 @@ contains
         force_c = (pre_fac_c*inv_r3) * diff
 
         ! Do image charge, on particle i (force_ic) and on particle j (force_ic_N)
-        call Image_Charge_Pair(geom, pos_1, pos_2, j, force_ic, force_ic_N)
+        call Image_Charge_Pair(geom, pos_1, pos_2, i, j, force_ic, force_ic_N)
         force_ic   = pre_fac_c * force_ic
         force_ic_N = pre_fac_c * force_ic_N
 
@@ -1169,7 +1168,7 @@ contains
         force_c = (pre_fac_c*inv_r3) * diff
 
         ! Do image charge, on particle i (force_ic) and on particle n (force_ic_N)
-        call Image_Charge_Pair(geom, pos_1, pos_2, n, force_ic, force_ic_N)
+        call Image_Charge_Pair(geom, pos_1, pos_2, i, n, force_ic, force_ic_N)
         force_ic   = pre_fac_c * force_ic
         force_ic_N = pre_fac_c * force_ic_N
 
@@ -1296,7 +1295,7 @@ contains
         force_c = (pre_fac_c*inv_r3) * diff
 
         ! Do image charge, on particle i (force_ic) and on particle j (force_ic_N)
-        call Image_Charge_Pair(geom, pos_1, pos_2, j, force_ic, force_ic_N)
+        call Image_Charge_Pair(geom, pos_1, pos_2, i, j, force_ic, force_ic_N)
         force_ic   = pre_fac_c * force_ic
         force_ic_N = pre_fac_c * force_ic_N
 

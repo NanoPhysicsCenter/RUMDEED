@@ -38,6 +38,9 @@ module mod_tests
   double precision, parameter :: cuba_test_mu1 = 0.3d0
   double precision, parameter :: cuba_test_mu2 = 0.7d0
 
+  ! Image charge positions cached by Prepare_Image_Charge_Test
+  double precision, dimension(1:3, 1:8) :: test_ic_pos
+
   ! Passed / failed color strings
   character(len=16), parameter :: passed_str = achar(27)//'[32m PASSED'//achar(27)//'[0m'
   character(len=16), parameter :: failed_str = achar(27)//'[31m FAILED'//achar(27)//'[0m'
@@ -283,6 +286,7 @@ contains
     print *, ''
     call Test_Planar_Specialized_Acceleration()
     call Test_Planar_Image_Charge_Pairs()
+    call Test_Cached_Image_Charge_Pairs()
 
     print *, ''
     call Test_Beeman_Kinematics()
@@ -1908,6 +1912,119 @@ contains
       E = q/(4.0d0*pi*epsilon_0*epsilon_r) * diff/sqrt(sum(diff**2) + coulomb_softening**2)**3
     end function Point_Charge_Field
   end subroutine Test_Planar_Image_Charge_Pairs
+
+  !-----------------------------------------------------------------------------
+  ! The cylindrical tip and the torus serve the image charges in the pair loops
+  ! by particle index, from a cache that is filled once per call. Both particles
+  ! of a pair must get the force from the image charge of the other one. The
+  ! real geometries need large data files, so this uses the image charge of a
+  ! grounded sphere next to the particles, which has no mirror symmetry either.
+  subroutine Test_Cached_Image_Charge_Pairs()
+    integer, parameter :: N_par = 4
+
+    double precision, dimension(1:3, 1:N_par) :: R, a_expected
+    double precision, dimension(1:3)          :: par_vel
+    double precision                          :: q_save, max_dev
+    integer, dimension(1:N_par)               :: species
+    integer                                   :: i, interval
+    character(len=64)                         :: label
+
+    print '(a)', 'Starting cached image charge pair test'
+
+    call Setup_Test_System(100.0d0*length_scale, 0.25d-15, 100, 2.0d0, .true., 0)
+    ptr_field_E => field_E_planar
+    ptr_Image_Charge_effect => Image_Charge_Test
+    ptr_Image_Charge_effect_idx => Image_Charge_Test_idx
+    ptr_Image_Charge_Prepare => Prepare_Image_Charge_Test
+
+    R(:, 1) = (/  0.0d0,  0.0d0, 20.0d0 /) * length_scale
+    R(:, 2) = (/ 10.0d0, -4.0d0, 30.0d0 /) * length_scale
+    R(:, 3) = (/ -7.0d0, 12.0d0, 45.0d0 /) * length_scale
+    R(:, 4) = (/  5.0d0,  9.0d0, 13.0d0 /) * length_scale
+    species = (/ species_elec, species_elec, species_ion, species_ion /)
+    par_vel = 0.0d0
+    do i = 1, N_par
+      call Add_Particle(R(:, i), par_vel, species(i), 1, 1, -1)
+    end do
+
+    ! Expected force from the field at each particle, with its own charge
+    ! turned off (the pair loops have no self interaction)
+    do i = 1, N_par
+      q_save = particles_charge(i)
+      particles_charge(i) = 0.0d0
+      a_expected(:, i) = q_save*Calc_Field_at(R(:, i)) / particles_mass(i)
+      particles_charge(i) = q_save
+    end do
+    particles_charge_rev = particles_charge_rev + 1
+
+    do interval = 0, 1
+      atom_time_interval = interval
+      two_time_step = (interval /= 0)
+      test_ic_pos = 0.0d0 ! The pair loops have to fill the cache
+      particles_cur_accel(:, 1:nrPart) = 0.0d0
+      if (two_time_step .eqv. .true.) then
+        call Update_Elec_Acceleration()
+        test_ic_pos = 0.0d0
+        call Update_Ion_Acceleration()
+      else
+        call Calculate_Acceleration_Particles()
+      end if
+
+      max_dev = 0.0d0
+      do i = 1, N_par
+        max_dev = max(max_dev, norm2(particles_cur_accel(:, i) - a_expected(:, i))/norm2(a_expected(:, i)))
+      end do
+      write(label, '(a, i0)') 'Cached image charge pairs: atom_time_interval = ', interval
+      call Assert_True(max_dev < 1.0d-9, trim(label))
+    end do
+
+    ! Back to the planar geometry for the tests that follow
+    atom_time_interval = 0
+    two_time_step = .false.
+    ptr_Image_Charge_effect => Force_Image_charges_v2
+    ptr_Image_Charge_effect_idx => null()
+    ptr_Image_Charge_Prepare => null()
+
+    print '(a)', 'Cached image charge pair test finished'
+  end subroutine Test_Cached_Image_Charge_Pairs
+
+  ! Position of the image charge used in Test_Cached_Image_Charge_Pairs: the
+  ! source at pos inverted in a sphere (the charge is kept at -1).
+  pure function Image_Position_Test(pos) result(pos_ic)
+    double precision, dimension(1:3), intent(in) :: pos
+    double precision, dimension(1:3)             :: pos_ic
+    double precision, dimension(1:3), parameter  :: center = (/ -30.0d0, 10.0d0, 5.0d0 /) * length_scale
+    double precision, parameter                  :: radius = 12.0d0*length_scale
+
+    pos_ic = center + radius**2/sum((pos - center)**2) * (pos - center)
+  end function Image_Position_Test
+
+  function Image_Charge_Test(pos_1, pos_2)
+    double precision, dimension(1:3)             :: Image_Charge_Test
+    double precision, dimension(1:3), intent(in) :: pos_1, pos_2
+    double precision, dimension(1:3)             :: diff
+
+    diff = pos_1 - Image_Position_Test(pos_2)
+    Image_Charge_Test = -1.0d0*diff/sqrt(sum(diff**2) + coulomb_softening**2)**3
+  end function Image_Charge_Test
+
+  function Image_Charge_Test_idx(pos_1, idx_2)
+    double precision, dimension(1:3)             :: Image_Charge_Test_idx
+    double precision, dimension(1:3), intent(in) :: pos_1
+    integer, intent(in)                          :: idx_2
+    double precision, dimension(1:3)             :: diff
+
+    diff = pos_1 - test_ic_pos(:, idx_2)
+    Image_Charge_Test_idx = -1.0d0*diff/sqrt(sum(diff**2) + coulomb_softening**2)**3
+  end function Image_Charge_Test_idx
+
+  subroutine Prepare_Image_Charge_Test()
+    integer :: i
+
+    do i = 1, nrPart
+      test_ic_pos(:, i) = Image_Position_Test(particles_cur_pos(:, i))
+    end do
+  end subroutine Prepare_Image_Charge_Test
 
   !-----------------------------------------------------------------------------
   ! Test the Fowler-Nordheim functions v_y, t_y and Escape_Prob in
