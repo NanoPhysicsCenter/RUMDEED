@@ -32,9 +32,10 @@ $(error OPENMP must be yes or no, got '$(OPENMP)')
 endif
 
 # NATIVE=yes (default) tunes the code for the CPU of the build machine
-# (-march=native, -xHost). The binary may then fail with "illegal instruction"
-# on older CPUs. Use NATIVE=no for a binary that runs on other machines, e.g.
-# when the login node of a cluster differs from the compute nodes.
+# (-march=native, -xHost, the default of nvfortran). The binary may then fail
+# with "illegal instruction" on older CPUs. Use NATIVE=no for a binary that runs
+# on other machines, e.g. when the login node of a cluster differs from the
+# compute nodes. With nvfortran it still needs a CPU with AVX2.
 NATIVE ?= yes
 
 TESTING_MODE ?= 2 # Set to 1 to enable testing mode
@@ -113,6 +114,14 @@ ifeq ($(FC),nvfortran)
 $(info Using NVidia Fortran)
 #FFLAGS=-O3 -fastsse -Mipa=fast,inline -Munroll
 FFLAGS=-O3 -fastsse
+# nvfortran builds for the CPU of the build machine unless -tp is given
+ifneq ($(strip $(NATIVE)),yes)
+ifeq ($(shell uname -m),x86_64)
+FFLAGS+=-tp=x86-64-v3
+else
+$(warning NATIVE=no has no effect with nvfortran on this architecture)
+endif
+endif
 ifneq (,$(OPENMP_ON))
 FFLAGS+=-mp
 endif

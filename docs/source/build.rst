@@ -46,10 +46,11 @@ OpenMP is enabled by default; ``make OPENMP=no`` builds a serial executable. ``O
 value stops the build with an error.
 
 By default the code is tuned for the processor of the machine it is compiled on
-(``-march=native`` with gfortran, ``-xHost`` with the Intel compilers). Such an executable can fail with
+(``-march=native`` with gfortran, ``-xHost`` with the Intel compilers, the default of nvfortran). Such an executable can fail with
 an "illegal instruction" error on a machine with an older processor, for example when a cluster's
 login node is newer than its compute nodes. Use ``make NATIVE=no`` to build an executable that runs
-on any machine of the same architecture.
+on any machine of the same architecture. With nvfortran the executable still needs a processor with
+AVX2 (Intel since 2013, AMD since 2015).
 
 Please refer to the :ref:`Input files and running the code <run>` section in the documentation for further instructions on running the code.
 

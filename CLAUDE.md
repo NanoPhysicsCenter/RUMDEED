@@ -17,7 +17,7 @@ make CC=gcc FC=nvfortran ACC=gpu       # OpenACC offload of the N^2 kernel (GPU_
 make CC=gcc FC=nvfortran ACC=multicore OPENMP=no   # OpenACC on CPU, for testing without a GPU
 make POLARSO=yes                       # MKL PARDISO Laplace solver (ILP64, 8-byte default ints)
 cd build && make all OPENMP=no         # serial build
-make NATIVE=no                         # no -march=native/-xHost: binary portable to older CPUs
+make NATIVE=no                         # no -march=native/-xHost (nvfortran: -tp=x86-64-v3): binary portable to older CPUs
 ```
 
 - First build downloads and builds the Cuba library into `cuba/` (needs `wget`; `cuba/get-cuba.sh` prompts only when run from a terminal, `CUBA_DOWNLOAD=yes` skips it). **Do not run the first build with `make -j`**: Cuba's own `ar` steps race and corrupt `libcuba.a`. Build `../cuba/lib/libcuba.a` serially first; afterwards `-j` is fine.
