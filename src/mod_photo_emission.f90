@@ -194,6 +194,11 @@ contains
     ! Allocate the number of emitters
     allocate(nrEmitted_emitters(1:nrEmit))
 
+    ! Counters. nrEmitted is a running total over the whole run
+    posInit = 0
+    nrEmitted = 0
+    nrEmitted_emitters = 0
+
     ! Function that checks the boundary conditions for the System
     ptr_Check_Boundary => Check_Boundary_Planar
 

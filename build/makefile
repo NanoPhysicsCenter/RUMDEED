@@ -271,7 +271,7 @@ mod_pair.mod: mod_pair.o
 
 mod_tests.o: ../src/mod_tests.F90 mod_global.mod mod_verlet.mod mod_pair.mod mod_field_emission_v2.mod mod_emission_tip.mod mod_hyperboloid_tip.mod \
              mod_work_function.mod mod_collisions.mod mod_cuba_integration.mod mod_polynomialroots.mod \
-             mod_kevin_rjgtf_v2.mod mod_torus.mod
+             mod_kevin_rjgtf_v2.mod mod_torus.mod mod_field_emission.mod mod_field_emission_2D.mod
 		$(FC) -c $(FFLAGS) $(DEFINES) ../src/mod_tests.F90
 
 mod_tests.mod: mod_tests.o

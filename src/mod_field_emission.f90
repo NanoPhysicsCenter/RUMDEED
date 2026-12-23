@@ -50,6 +50,12 @@ contains
     ! Allocate the number of emitters
     allocate(nrEmitted_emitters(1:nrEmit))
 
+    ! Counters. nrEmitted is a running total over the whole run
+    posInit = 0
+    nrEmitted = 0
+    nrEmitted_emitters = 0
+    res_s = 0.0d0 ! No rounding residual before the first time step
+
     ! Function that checks the boundary conditions for the System
     ptr_Check_Boundary => Check_Boundary_Planar
 
