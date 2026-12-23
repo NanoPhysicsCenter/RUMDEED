@@ -112,6 +112,12 @@ contains
         return
         end if
 
+        ! The grid has no default, the checks below reject it if it is missing
+        polarso_dim = 0.0d0
+        polarso_pos = 0.0d0
+        polarso_step = 0.0d0
+        polarso_padding = 0.0d0
+
         ! A malformed polarso file (typo in a keyword, bad value) is a user
         ! error: report it and exit non-zero, like the input namelist read.
         read(ud_polarso, NML=polarso, iostat=IFAIL, iomsg=iomsg)
@@ -125,6 +131,21 @@ contains
 
         ! Close the 'polarso' file
         close(unit=ud_polarso, iostat=IFAIL, status='keep')
+
+        if (use_polarso .eqv. .true.) then
+          if (polarso_step <= 0.0d0) then
+            print '(a, es12.4)', 'RUMDEED: ERROR polarso_step is missing or not positive, polarso_step = ', polarso_step
+            error stop 1
+          end if
+          if (any(polarso_dim <= 0.0d0)) then
+            print '(a, 3es12.4)', 'RUMDEED: ERROR polarso_dim is missing or not positive, polarso_dim = ', polarso_dim
+            error stop 1
+          end if
+          if (polarso_padding < 0.0d0) then
+            print '(a, es12.4)', 'RUMDEED: ERROR polarso_padding must not be negative, polarso_padding = ', polarso_padding
+            error stop 1
+          end if
+        end if
 
         polarso_dim = polarso_dim * length_scale
         polarso_pos = polarso_pos * length_scale
