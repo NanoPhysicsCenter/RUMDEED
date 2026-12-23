@@ -200,13 +200,18 @@ program RUMDEED
       call Write_Particle_Data(i)
       !call Write_Position_XYZ_Step(i)
 
-      ! Remove particles from the system
+      ! Remove the particles that left the system, so they take no part in the collisions
       ! print *, 'Remove particles'
       call Remove_Particles(i)
 
       ! Do Collisions
       ! print *, 'Do Collisions'
       call Do_Collisions(i)
+
+      ! Remove the particles used up in the collisions, so that they are gone
+      ! before the next time step and counted in this one
+      call Remove_Particles(i)
+      call Write_Absorbed(i)
 
       ! Flush data
       call Flush_Data()
@@ -728,6 +733,10 @@ contains
     nrElec_remove = 0
     nrIon_remove  = 0
     nrAtom_remove = 0
+
+    nrPart_removed = 0
+    nrElec_removed = 0
+    nrIon_removed = 0
 
     nrPart_remove_top = 0
     nrPart_remove_bot = 0

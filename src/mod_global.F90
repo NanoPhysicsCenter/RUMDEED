@@ -252,6 +252,12 @@ module mod_global
   integer :: nrEmit ! Number of emitters in the system
   integer :: nrID   ! Number for the current id
 
+  ! Removals in the current time step by reason, and in total for every reason.
+  ! Write_Absorbed writes them at the end of the time step and sets them to zero.
+  integer :: nrPart_removed ! Number of particles taken out by Remove_Particles
+  integer :: nrElec_removed
+  integer :: nrIon_removed
+
   integer :: nrPart_remove_top
   integer :: nrPart_remove_bot
   integer :: nrPart_remove_recom
@@ -270,6 +276,7 @@ module mod_global
 
   integer :: nrAtom_remove_ion
 
+  ! Marked particles that Remove_Particles has not taken out yet
   integer :: nrPart_remove ! Number of particles to be removed
   integer :: nrElec_remove ! Number of electrons to be removed
   integer :: nrIon_remove ! Number of ion's to be removed

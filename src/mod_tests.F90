@@ -251,6 +251,7 @@ contains
 
     print *, ''
     call Test_Collision_Records()
+    call Test_Collision_Removals()
 
     print *, ''
     call Test_oGTF()
@@ -382,6 +383,10 @@ contains
     nrElec_remove = 0
     nrIon_remove  = 0
     nrAtom_remove = 0
+
+    nrPart_removed = 0
+    nrElec_removed = 0
+    nrIon_removed = 0
 
     nrPart_remove_top = 0
     nrPart_remove_bot = 0
@@ -1272,6 +1277,7 @@ contains
 
     call Assert_True((nrPart == 0) .and. (nrElec == 0), 'Remove all: system is empty')
     call Assert_True((nrPart_remove == 0), 'Remove all: remove counters cleared')
+    call Assert_True((life_time(20, species_elec) == 2), 'Remove all: life times recorded')
     call Assert_True(all(particles_mask(1:2)), 'Remove all: masks reset')
 
     ! The system must accept new particles again
@@ -2681,7 +2687,7 @@ contains
       call Update_Position(i)
 
       ! The Ramo current of this step, and the absorption counts marked
-      ! during the position update (Remove_Particles clears them)
+      ! during the position update (Write_Absorbed clears them)
       Q_ramo = Q_ramo + ramo_current(species_elec)*time_step
       if (i > n_steps/2) then
         Q_ramo_ss = Q_ramo_ss + ramo_current(species_elec)*time_step
@@ -2690,6 +2696,7 @@ contains
       n_abs_bot = n_abs_bot + nrElec_remove_bot
 
       call Remove_Particles(i)
+      call Write_Absorbed(i)
 
       if (nrPart > 0) then
         if (.not. (all(particles_cur_pos(3, 1:nrPart) >= 0.0d0) .and. &
@@ -2917,6 +2924,105 @@ contains
   end subroutine Test_Collision_Records
 
   !-----------------------------------------------------------------------------
+  ! The end of a time step as in the main loop: an electron leaves the system and
+  ! another one ionizes an atom in the same step. Both must be gone and counted
+  ! when the step ends, and the next step must start counting from zero.
+  subroutine Test_Collision_Removals()
+    use mod_collisions, only: Do_Discrete_Ionization_ots, Update_Collision_Data, &
+                            & cross_tot_energy, cross_tot_data, cross_ion_energy, cross_ion_data
+    integer, parameter                       :: step = 10
+    double precision, dimension(1:2), target :: energies, cross_sections
+    double precision, dimension(:), contiguous, pointer :: tot_energy_save, tot_data_save, ion_energy_save, ion_data_save
+    double precision, dimension(1:3)         :: pos, vel
+    double precision                         :: time
+    integer                                  :: k, ud_all_save, ud_top_save, ud_ion_save, mode_save, IFAIL
+    integer                                  :: n_ionized, row_step
+    integer, dimension(1:3)                  :: row_all, row_top
+
+    print '(a)', 'Starting collision removal test'
+
+    tot_energy_save => cross_tot_energy
+    tot_data_save => cross_tot_data
+    ion_energy_save => cross_ion_energy
+    ion_data_save => cross_ion_data
+    mode_save = collision_mode
+    ud_all_save = ud_absorb
+    ud_top_save = ud_absorb_top
+    ud_ion_save = ud_ionization_data
+
+    ! Every collision ionizes, with a cross section radius of about 6 nm
+    energies = (/ 0.0d0, 5000.0d0 /)
+    cross_sections = 1.0d4
+    cross_tot_energy => energies
+    cross_tot_data => cross_sections
+    cross_ion_energy => energies
+    cross_ion_data => cross_sections
+    call Seed_RNG_Deterministic()
+
+    call Setup_Test_System(1000.0d0*length_scale, 0.25d-15, 100, 2.0d3, .true., 0)
+    collision_mode = 4
+    open(newunit=ud_absorb, status='scratch', action='readwrite')
+    open(newunit=ud_absorb_top, status='scratch', action='readwrite')
+    open(newunit=ud_ionization_data, status='scratch', action='readwrite', access='stream')
+
+    ! An electron that leaves, an atom and the electron that hits it
+    pos = (/ 0.0d0, 0.0d0, 999.0d0 /)*length_scale
+    vel = 0.0d0
+    call Add_Particle(pos, vel, species_elec, 5, 1, -1)
+    pos = (/ 11.0d0, 0.0d0, 500.0d0 /)*length_scale
+    call Add_Particle(pos, vel, species_atom, 1, ion_emitter, -1)
+    pos = (/ 10.0d0, 0.0d0, 500.0d0 /)*length_scale
+    vel(3) = sqrt(2.0d0*q_0*50.0d0/m_0) ! 50 eV
+    call Add_Particle(pos, vel, species_elec, 5, 1, -1)
+    call Mark_Particles_Remove(1, remove_top)
+
+    call Remove_Particles(step)
+    call Update_Collision_Data(2)
+    n_ionized = 0
+    call Do_Discrete_Ionization_ots(step, n_ionized)
+    call Remove_Particles(step)
+    call Write_Absorbed(step)
+
+    call Assert_True(n_ionized == 1, 'Collision removal: the atom is ionized')
+    call Assert_True((nrElec == 2) .and. (nrIon == 1) .and. (nrAtom == 0) .and. (nrPart == 3), &
+                   & 'Collision removal: the atom is gone at the end of the step')
+    call Assert_True(Count_Pointer_Mismatches() == 0, 'Collision removal: species pointers are consistent')
+    call Assert_True((life_time(5, species_elec) == 1) .and. (life_time(9, species_atom) == 1), &
+                   & 'Collision removal: life times end in this step')
+
+    ! A second step without removals
+    call Remove_Particles(step + 1)
+    call Write_Absorbed(step + 1)
+
+    rewind(ud_absorb)
+    rewind(ud_absorb_top)
+    do k = 0, 1
+      row_all = -1
+      row_top = -1
+      read(ud_absorb, *, iostat=IFAIL) time, row_step, row_all
+      if (IFAIL == 0) read(ud_absorb_top, *, iostat=IFAIL) time, row_step, row_top
+      call Assert_True((IFAIL == 0) .and. (row_step == step + k), 'Collision removal: one row for each step')
+      call Assert_True(all(row_all == merge((/ 2, 1, 0 /), 0, k == 0)), 'Collision removal: row of absorbed.dt')
+      call Assert_True(all(row_top == merge((/ 1, 1, 0 /), 0, k == 0)), 'Collision removal: row of absorbed_top.dt')
+    end do
+
+    close(ud_absorb)
+    close(ud_absorb_top)
+    close(ud_ionization_data)
+    ud_absorb = ud_all_save
+    ud_absorb_top = ud_top_save
+    ud_ionization_data = ud_ion_save
+    cross_tot_energy => tot_energy_save
+    cross_tot_data => tot_data_save
+    cross_ion_energy => ion_energy_save
+    cross_ion_data => ion_data_save
+    collision_mode = mode_save
+    call Setup_Test_System(1000.0d0*length_scale, 0.25d-15, 100, 2.0d3, .true., 0)
+
+    print '(a)', 'Collision removal test finished'
+  end subroutine Test_Collision_Removals
+
+  !-----------------------------------------------------------------------------
   ! The planar field emission modules 2 and 5-8 must start counting from zero
   ! when they are initialized. The memory of a new process is usually zero, which
   ! hides a missing initialization, so start each module several times.
@@ -3095,6 +3201,7 @@ contains
       n_abs_bot = n_abs_bot + nrElec_remove_bot
 
       call Remove_Particles(i)
+      call Write_Absorbed(i)
 
       if (nrPart > 0) then
         if (.not. (all(particles_cur_pos(3, 1:nrPart) >= 0.0d0) .and. &

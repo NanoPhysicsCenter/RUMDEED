@@ -98,6 +98,12 @@ if [ ! -f "$data_file" ] || [ "$(($(head -n 1 "$data_file") + 1))" -ne "$(wc -l 
   echo "FAILED: particle-data has a wrong number of particles, or no file"
   failed=1
 fi
+# All ions of the gas reach their lifetime in the last time step and must be counted in that step
+run_case last-step-removal  0 "$(add_line 'COLLISION_MODE = 3, P_ABS = 1.0d-3, ION_ATOM_RATIO = 0.5d0, ION_LIFE_TIME = 10')" "" "$gas_data"
+if ! awk 'NR == 10 && $2 == 10 && $5 > 0 { found = 1 } END { exit !found }' "$work_root/last-step-removal/out/absorbed_life.dt"; then
+  echo "FAILED: last-step-removal does not count the ions in the last time step"
+  failed=1
+fi
 # No voltage is valid for a planar run, it just emits nothing
 run_case zero-voltage       0 "$short_run; s/V_S = 2.0d3/V_S = 0.0d0/"
 if grep -qi nan "$work_root/zero-voltage/out/field.dt"; then

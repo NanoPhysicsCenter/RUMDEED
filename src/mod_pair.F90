@@ -390,14 +390,14 @@ contains
   ! If particle 3 has been marked for removal then
   ! | 1 | 2 | - | 4 | 5 | -> | 1 | 2 | 4 | 5 | - |
   !
+  ! This can be called more than once in a time step. The removals are added up
+  ! until Write_Absorbed writes them out.
+  !
   ! Keyword arguments:
   ! step -- The current time step
   subroutine Remove_Particles(step)
     integer, intent(in) :: step
     integer             :: m, k, k_elec, k_ion, k_atom
-
-
-    call Write_Absorbed(step)
 
     if ((nrPart_remove > 0) .and. (nrPart > 0)) then ! Check if we have some thing to do
 
@@ -533,6 +533,9 @@ contains
 
         !$OMP END PARALLEL
 
+      else
+        ! Every particle goes, only the life times are left to record
+        call record_lifetime(particles_step, particles_mask, 1, nrPart, step)
       end if
 
       ! !Sanity check
@@ -578,28 +581,16 @@ contains
       particles_ion_mask(1:nrPart+nrPart_remove) = .true.
       particles_atom_mask(1:nrPart+nrPart_remove) = .true.
 
+      ! Add to the totals of this time step
+      nrPart_removed = nrPart_removed + nrPart_remove
+      nrElec_removed = nrElec_removed + nrElec_remove
+      nrIon_removed = nrIon_removed + nrIon_remove
+
       ! Reset the number of particles to remove
       nrPart_remove = 0
       nrElec_remove = 0
       nrIon_remove = 0
       nrAtom_remove = 0
-
-      nrPart_remove_top = 0
-      nrPart_remove_bot = 0
-      nrPart_remove_recom = 0
-      nrPart_remove_ion = 0
-      nrPart_remove_life = 0
-      nrElec_remove_top = 0
-      nrElec_remove_bot = 0
-      nrElec_remove_recom = 0
-      nrElec_remove_ion = 0
-      nrIon_remove_top = 0
-      nrIon_remove_bot = 0
-      nrIon_remove_recom = 0
-      nrIon_remove_life = 0
-      nrAtom_remove_ion = 0
-
-      nrElec_remove_top_emit(1:MAX_EMITTERS) = 0
 
       ! call Check_Pointer_Arrays()
 
@@ -865,7 +856,8 @@ contains
   end subroutine Write_Life_Time
 
   ! ----------------------------------------------------------------------------
-  ! Write data about number of particles absorbed. Called in Remove_Particle
+  ! Write data about number of particles absorbed in this time step and start
+  ! counting again. Call it once per time step, after all removals.
   ! Keyword arguments:
   ! step -- The current time step
   subroutine Write_Absorbed(step)
@@ -873,7 +865,7 @@ contains
     integer             :: IFAIL, i
 
     write (ud_absorb, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
-    & nrPart_remove, nrElec_remove, nrIon_remove
+    & nrPart_removed, nrElec_removed, nrIon_removed
 
     write (ud_absorb_top, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
     & nrPart_remove_top, nrElec_remove_top, nrIon_remove_top, (nrElec_remove_top_emit(i), i = 1, min(nrEmit, MAX_EMITTERS))
@@ -888,6 +880,27 @@ contains
     ! as the files above; only ions decay, so the electron column is always 0.
     write (ud_absorb_life, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
     & nrPart_remove_life, 0, nrIon_remove_life
+
+    nrPart_removed = 0
+    nrElec_removed = 0
+    nrIon_removed = 0
+
+    nrPart_remove_top = 0
+    nrPart_remove_bot = 0
+    nrPart_remove_recom = 0
+    nrPart_remove_ion = 0
+    nrPart_remove_life = 0
+    nrElec_remove_top = 0
+    nrElec_remove_bot = 0
+    nrElec_remove_recom = 0
+    nrElec_remove_ion = 0
+    nrIon_remove_top = 0
+    nrIon_remove_bot = 0
+    nrIon_remove_recom = 0
+    nrIon_remove_life = 0
+    nrAtom_remove_ion = 0
+
+    nrElec_remove_top_emit(1:MAX_EMITTERS) = 0
   end subroutine Write_Absorbed
 
   ! ----------------------------------------------------------------------------
