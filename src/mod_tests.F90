@@ -2693,7 +2693,7 @@ contains
   ! positions outside the emitter.
   subroutine Test_Work_Function_Checkerboard()
     double precision, dimension(1:3) :: pos
-    integer                          :: sec
+    integer                          :: sec, i
 
     print *, 'Starting checkerboard work function test'
 
@@ -2744,6 +2744,36 @@ contains
     pos = (/ -10.0d0, 130.0d0, 0.0d0 /) * length_scale ! Left of and above the emitter
     call Assert_Close(w_theta_xy(pos, 1, sec), 4.10d0, 'Work function: clamped in x and y')
     call Assert_True((sec == 3), 'Work function: clamped section in x and y')
+
+    ! The dimensions of a circle and a ring are the radius, and the pattern
+    ! covers the enclosing square. Points inside the emitter, 45 nm from the
+    ! center in x and y, for a radius of 100 nm and a center at (150, 80) nm.
+    emitters_pos(1:3, 1) = (/ 50.0d0, -20.0d0, 0.0d0 /) * length_scale
+    do i = 1, 2
+      if (i == 1) then
+        emitters_type(1) = EMIT_CIRCLE
+        emitters_dim(1:3, 1) = (/ 100.0d0, 100.0d0, 0.0d0 /) * length_scale
+      else
+        emitters_type(1) = EMIT_RING
+        emitters_dim(1:3, 1) = (/ 100.0d0, 100.0d0, 50.0d0 /) * length_scale
+      end if
+
+      pos = (/ 105.0d0, 35.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_xy(pos, 1, sec), 4.30d0, 'Work function: circle or ring, bottom left value')
+      call Assert_True((sec == 1), 'Work function: circle or ring, bottom left section')
+
+      pos = (/ 195.0d0, 35.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_xy(pos, 1, sec), 4.40d0, 'Work function: circle or ring, bottom right value')
+      call Assert_True((sec == 2), 'Work function: circle or ring, bottom right section')
+
+      pos = (/ 105.0d0, 125.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_xy(pos, 1, sec), 4.10d0, 'Work function: circle or ring, top left value')
+      call Assert_True((sec == 3), 'Work function: circle or ring, top left section')
+
+      pos = (/ 195.0d0, 125.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_xy(pos, 1, sec), 4.20d0, 'Work function: circle or ring, top right value')
+      call Assert_True((sec == 4), 'Work function: circle or ring, top right section')
+    end do
 
     ! Leave a valid work function behind for any test that runs after this one
     deallocate(w_theta_arr)

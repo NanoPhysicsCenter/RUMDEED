@@ -537,9 +537,8 @@ contains
           ! The spot emitter is a rectangle as far as the emitter area goes, the
           ! spots only change where the particles are sampled (mod_photo_emission)
           pos_scaled(1:2) = (pos(1:2) - emitters_pos(1:2, emit)) / emitters_dim(1:2, emit) ! Rectange
-        case (EMIT_CIRCLE)
-          pos_scaled(1:2) = (pos(1:2) - emitters_pos(1:2, emit)) / emitters_dim(1:2, emit) ! Circle
-        case (EMIT_RING)
+        case (EMIT_CIRCLE, EMIT_RING)
+          ! The dimensions are the radius, the pattern covers the enclosing square
           pos_scaled(1:2) = (pos(1:2) - emitters_pos(1:2, emit)) / (2.0d0 * emitters_dim(1:2, emit))
         case default
           ! This select used to have no default, so for any other emitter type

@@ -234,7 +234,7 @@ The number 3 is reserved for a circle model that is not implemented.
 
 For the **checkerboard** model, the second line should consist of two integer numbers, representing the number of rows and columns
 in the checkerboard, respectively. The remaining portion of the file should consist of a matrix of numbers that correspond to the
-work function values in eV within the checkerboard.
+work function values in eV within the checkerboard. The checkerboard covers the whole rectangle, or the square enclosing a circle or ring.
 
 For the **Gaussian spots** model, the second line gives the base work function in eV and the third line the number of Gaussian spots.
 Each following line then describes one spot with five numbers: the amplitude added to the base value in eV, the center coordinates
