@@ -92,4 +92,4 @@ Emission modes → modules: 1 `mod_photo_emission`, 2 `mod_field_emission` (lega
 - `Util/` holds standalone utilities (e.g. `Tip-IC` image-charge tables).
 - `data/` holds mesh and image-charge data for the torus/tip geometries.
 - `notes/` holds LaTeX derivation notes.
-- `make docs` builds the Sphinx manual as HTML and PDF (needs Python/venv; PDF needs xelatex and xindy).
+- `make docs` builds the Sphinx manual as HTML and PDF (needs Python >= 3.13 with venv; PDF needs xelatex and xindy). The packages in `docs/requirements.txt` are pinned and depend on each other's versions (Sphinx and the theme limit `docutils`), so upgrade them together. Delete `docs/.venv` after changing them. `.github/workflows/docs.yml` builds the HTML for pull requests that touch `docs/`, and publishes it from `main`.
