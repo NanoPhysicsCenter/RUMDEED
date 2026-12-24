@@ -136,7 +136,8 @@ This documentation can also be generated using the makefile with the command:
 
    make docs
 
-This will produce HTML and PDF files in the docs/build directory. You must have **Python** and **venv** installed to generate the HTML documentation.
+This will produce HTML and PDF files in the docs/build directory. You must have **Python** 3.13 or newer and **venv** installed to generate the HTML documentation.
+The Python packages are installed in docs/.venv the first time. Delete that directory after a change to docs/requirements.txt, to install them again.
 To make the PDF file, **xelatex** and **xindy** must be installed.
 
 .. index:: build, make, git, compiler, gfortran, github, Intel, ifort, ifx, Cuba library, Windows Subsystem for Linux (WSL), Python, venv, xelatex, xindy, GPU, OpenACC, nvfortran, NVIDIA HPC SDK
