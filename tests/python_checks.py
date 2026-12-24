@@ -12,6 +12,7 @@ import tempfile
 import unittest
 import warnings
 
+import f90nml
 import numpy as np
 import pandas as pd
 
@@ -49,6 +50,15 @@ class FowlerNordheim(unittest.TestCase):
             self.assertAlmostEqual(Vacuum.t_y(F, 4.7)/t, 1.0, places=12)
             self.assertAlmostEqual(Vacuum.v_y(F, 4.7)/v, 1.0, places=12)
             self.assertAlmostEqual(Vacuum.J_FN(F, 4.7)/J, 1.0, places=12)
+
+    # Above l = 1 the barrier is below the Fermi level, and l stays at 1
+    def test_high_field(self):
+        F_max = 4.7**2/Vacuum.l_const
+        for F in (F_max, 1.5*F_max, -10.0*F_max):
+            self.assertAlmostEqual(Vacuum.t_y(F, 4.7), 10.0/9.0, places=12)
+            self.assertAlmostEqual(Vacuum.v_y(F, 4.7), 0.0, places=12)
+            self.assertAlmostEqual(Vacuum.J_FN(F, 4.7)/(Vacuum.a_FN/(4.7*(10.0/9.0)**2)*F**2), 1.0, places=12)
+        np.testing.assert_allclose(Vacuum.v_y(np.array([0.0, 2.0*F_max]), 4.7), [1.0, 0.0], atol=1.0E-12)
 
     def test_arrays(self):
         F = np.array([-5.0E9, 0.0, 1.0E9, 5.0E9])
@@ -148,6 +158,8 @@ class PhotoAnalysis(unittest.TestCase):
         self.assertEqual((row['WF_Row'], row['WF_Column']), (2, 1))
         self.assertEqual((row['WF_Emitter'], row['WF_Blocker']), (4.7, 6.7))
         self.assertEqual((row['Pulse_center'], row['Pulse_width'], row['Amplitude']), (200, 50, 5))
+        # Absorption from step 2 to step 3, and a laser pulse of 16 widths
+        self.assertAlmostEqual(row['Pulse_ratio'], 1.0/(16*50))
 
     def test_old_density_file(self):
         files = ('1\n1 1\n2.50\n', '2 2 2\n4.7 0.02\n10000 1000 5\n')
@@ -161,6 +173,28 @@ class PhotoAnalysis(unittest.TestCase):
         row = self.analyze(*files, absorbed=False)
         self.assertEqual(row['Total_charge'], 0.0)
         self.assertTrue(np.isnan(row['Outpulse_start']) and np.isnan(row['Outpulse_end']))
+
+
+# Run Serial_run_script.py with a stand-in for RUMDEED.out that does nothing
+class PhotoSeries(unittest.TestCase):
+    def test_pulse_is_on(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            program = path.join(tmp, 'RUMDEED.out')
+            write(program, '#!/bin/sh\nexit 0\n')
+            os.chmod(program, 0o755)
+            process = subprocess.run([sys.executable, path.join(root, 'scripts', 'photo', 'Serial_run_script.py'), tmp],
+                                     capture_output=True, text=True)
+            self.assertEqual(process.returncode, 0, process.stderr)
+            runs = [d for d in os.listdir(tmp) if path.isdir(path.join(tmp, d))]
+            self.assertGreater(len(runs), 0)
+            for run in runs:
+                laser = rumdeed_io.read_laser(path.join(tmp, run, 'laser'))
+                self.assertEqual(laser['gauss_mode'], 1)
+                # The run covers the whole pulse, 8 widths on each side of the center
+                steps = f90nml.read(path.join(tmp, run, 'input'))['input']['steps']
+                self.assertGreaterEqual(laser['center'], 8*laser['width'])
+                self.assertGreaterEqual(steps - laser['center'], 8*laser['width'])
+                self.assertIn('{}Sigma_{}Amp'.format(laser['width'], laser['amplitude']), run)
 
 
 class SimpleMD(unittest.TestCase):

@@ -97,7 +97,8 @@ for filepath in sorted(glob.glob(path.join(folderpath, '*'))):
             break
 
     # Calculate the length of the outgoing (anode) pulse with regards to incoming (laser) pulse. (float64)
-    out_pulse_ratio = (out_pulse_end - out_pulse_start) / (pulse_width * pulse_width_multiplier)
+    # The absorption times are in ps, the pulse width in time steps
+    out_pulse_ratio = (out_pulse_end - out_pulse_start) / (pulse_width * time_step * pulse_width_multiplier)
 
     # Load emitted electron file
     filename_emitted = path.join(filepath, 'out/emitted.dt')
