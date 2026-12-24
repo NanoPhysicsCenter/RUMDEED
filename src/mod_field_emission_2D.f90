@@ -45,10 +45,12 @@ module mod_field_emission_2D
 
   interface
     double precision function Elec_Supply(A)
+      implicit none
       double precision, intent(in) :: A ! Area of the emitter
     end function Elec_Supply
 
     double precision function Escape_Prob(F)
+      implicit none
       double precision, intent(in) :: F ! Electric field
     end function Escape_prob
   end interface
@@ -96,6 +98,9 @@ contains
     case(EMISSION_FIELD_2D_DIRAC_NC)
       ptr_Elec_Supply => Elec_Supply_DIRAC_NC
       ptr_Escape_Prob => Escape_Prob_DIRAC_NC
+    case default
+      print '(a, i0)', 'RUMDEED: ERROR not a 2D emission mode, EMISSION_MODE = ', EMISSION_MODE
+      error stop 1
     end select
   end subroutine Init_Field_Emission_2D
 
@@ -107,7 +112,7 @@ contains
   ! This subroutine gets called from main when the emitters should emit the electrons
   subroutine Do_Field_Emission(step)
     integer, intent(in) :: step
-    integer             :: i, IFAIL
+    integer             :: i
     double precision    :: cur_time
 
     posInit = 0
@@ -133,7 +138,7 @@ contains
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, posInit, &
+    write (ud_emit, '(E14.6, *(tr8, i6))') cur_time, step, posInit, &
     & nrEmitted, nrElec, (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Field_Emission
 
@@ -153,7 +158,7 @@ contains
 
     ! Emission variables
     double precision                 :: D_f, Df_avg, F, rnd
-    integer                          :: s, IFAIL
+    integer                          :: s
     integer                          :: nrElecEmit
     logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_vel
@@ -226,7 +231,7 @@ contains
       F_avg = F_avg / N_sup
     end if
 
-    write (ud_debug, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, i8, tr2, E16.8)', iostat=IFAIL) &
+    write (ud_debug, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, i8, tr2, E16.8)') &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, df_avg
 
     posInit = posInit + nrElecEmit

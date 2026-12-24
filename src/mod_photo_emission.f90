@@ -17,6 +17,8 @@ module mod_photo_emission
   use mod_polarso
   implicit none
 
+  public
+
   ! ----------------------------------------------------------------------------
   ! Variables
   integer, dimension(:), allocatable          :: nrEmitted_emitters
@@ -394,7 +396,7 @@ contains
 
   subroutine Do_Photo_Emission(step)
     integer, intent(in) :: step
-    integer             :: i, IFAIL
+    integer             :: i
     ! double precision    :: cur_time
 
     posInit            = 0
@@ -435,15 +437,15 @@ contains
 
         case default
           print *, 'RUMDEED: ERROR unknown emitter type!!'
-          error stop 1
           print *, emitters_type(i)
+          error stop 1
 
         end select
       end if
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, posInit, &
+    write (ud_emit, '(E14.6, *(tr8, i6))') cur_time, step, posInit, &
     & nrEmitted, nrElec, (nrEmitted_emitters(i), i = 1, nrEmit), maxElecEmit
 
   end subroutine Do_Photo_Emission
@@ -862,7 +864,6 @@ contains
   ! Needs rework from if to case for pulse series input - Hákon 15.12.21
   double precision function Gauss_Emission(step)
     integer, intent(in)          :: step ! Current time step
-    integer                      :: IFAIL
     double precision             :: b, b1
     b = 1.0d0 / ( 2.0d0 * pi * Gauss_pulse_width**2 )
     b1 =  -1.0d0 * b * (step - Gauss_pulse_center)**2
@@ -876,7 +877,7 @@ contains
     !else
     !  Gauss_Emission = A * exp( -1.0d0 * b * (step - mu2)**2 )
     !end if
-    write (ud_gauss, '(i6, tr2, es14.6)', iostat=IFAIL) step, Gauss_Emission
+    write (ud_gauss, '(i6, tr2, es14.6)') step, Gauss_Emission
   end function Gauss_Emission
 
   ! ----------------------------------------------------------------------------
@@ -911,15 +912,14 @@ contains
 
   integer function Gauss_Emission_int(step)
     integer, intent(in)         :: step ! Current time step
-    integer                     :: IFAIL
     double precision, parameter :: sigma = 1000.0d0 ! Width / standard deviation
     double precision, parameter :: mu = 3000.0d0 ! Center
     double precision, parameter :: A = 6.0d0 ! Height
     double precision, parameter :: b = 1.0d0/(2.0d0*pi*sigma**2)
 
-    Gauss_Emission_int = IDNINT(  A * exp( -1.0d0*b*(step - mu)**2 )  )
+    Gauss_Emission_int = nint(  A * exp( -1.0d0*b*(step - mu)**2 )  )
 
-    write (ud_gauss, '(i6, tr2, i6)', iostat=IFAIL) step, Gauss_Emission_int
+    write (ud_gauss, '(i6, tr2, i6)') step, Gauss_Emission_int
   end function Gauss_Emission_int
 
 end module mod_photo_emission

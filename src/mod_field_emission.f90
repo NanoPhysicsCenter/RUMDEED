@@ -101,7 +101,7 @@ contains
   ! This subroutine gets called from main when the emitters should emit the electrons
   subroutine Do_Field_Emission(step)
     integer, intent(in) :: step
-    integer             :: i, IFAIL
+    integer             :: i
     double precision    :: cur_time
 
     posInit = 0
@@ -127,7 +127,7 @@ contains
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, posInit, &
+    write (ud_emit, '(E14.6, *(tr8, i6))') cur_time, step, posInit, &
     & nrEmitted, nrElec, (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Field_Emission
 
@@ -147,7 +147,6 @@ contains
     integer                          :: nr_x, nr_y
     double precision, dimension(1:3) :: field, F_avg
     double precision                 :: df_avg, rnd
-    integer                          :: IFAIL
 
     par_pos = 0.0d0
     nrElecEmit = 0
@@ -274,7 +273,7 @@ contains
       df_avg = 0.0d0
     end if
 
-    write (ud_debug, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, i8, tr2, E16.8)', iostat=IFAIL) &
+    write (ud_debug, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, i8, tr2, E16.8)') &
                                       step, F_avg(1), F_avg(2), F_avg(3), n_r, df_avg
 
     posInit = posInit + nrElecEmit

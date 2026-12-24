@@ -18,6 +18,8 @@ module mod_pair
 #endif
   implicit none
 
+  public
+
   ! ----------------------------------------------------------------------------
   ! Interface to combine the functions into one
   interface compact_array
@@ -733,6 +735,8 @@ contains
                 cntIon (tid) = cntIon (tid) + 1
              case (species_atom)
                 cntAtom(tid) = cntAtom(tid) + 1
+             case default
+                error stop 'RUMDEED: ERROR unknown particle species'
              end select
           end if
        end do
@@ -790,6 +794,8 @@ contains
                 ionMove  = ionMove  + 1
              case (species_atom)
                 atomMove = atomMove + 1
+             case default
+                error stop 'RUMDEED: ERROR unknown particle species'
              end select
           end if
 
@@ -839,6 +845,8 @@ contains
         case (species_atom)
           j = particles_atom_pointer(k)
           mask = particles_atom_mask(k)
+        case default
+          error stop 'RUMDEED: ERROR unknown particle species'
       end select
 
       if (i /= j) then
@@ -863,15 +871,15 @@ contains
   ! --------------------------------------------------------------------------
   ! Write out the life time of particles
   subroutine Write_Life_Time()
-    integer          :: IFAIL, i, ud_lifetime
+    integer          :: i, ud_lifetime
     double precision :: time
 
-    open(newunit=ud_lifetime, iostat=IFAIL, file='lifetime.dt', status='REPLACE', action='write')
+    open(newunit=ud_lifetime, file='lifetime.dt', status='REPLACE', action='write')
     do i = 1, MAX_LIFE_TIME
       time = i * time_step / time_scale
-      write(ud_lifetime, '(ES12.4, tr2, i6, tr2, i6, tr2, i6)', iostat=IFAIL) time, i, life_time(i, 1), life_time(i, 2)
+      write(ud_lifetime, '(ES12.4, tr2, i6, tr2, i6, tr2, i6)') time, i, life_time(i, 1), life_time(i, 2)
     end do
-    close(unit=ud_lifetime, iostat=IFAIL, status='keep')
+    close(unit=ud_lifetime, status='keep')
   end subroutine Write_Life_Time
 
   ! ----------------------------------------------------------------------------
@@ -881,23 +889,23 @@ contains
   ! step -- The current time step
   subroutine Write_Absorbed(step)
     integer, intent(in) :: step
-    integer             :: IFAIL, i
+    integer             :: i
 
-    write (ud_absorb, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
+    write (ud_absorb, '(ES12.4, *(tr2, i8))') cur_time, step, &
     & nrPart_removed, nrElec_removed, nrIon_removed
 
-    write (ud_absorb_top, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
+    write (ud_absorb_top, '(ES12.4, *(tr2, i8))') cur_time, step, &
     & nrPart_remove_top, nrElec_remove_top, nrIon_remove_top, (nrElec_remove_top_emit(i), i = 1, min(nrEmit, MAX_EMITTERS))
 
-    write (ud_absorb_bot, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
+    write (ud_absorb_bot, '(ES12.4, *(tr2, i8))') cur_time, step, &
     & nrPart_remove_bot, nrElec_remove_bot, nrIon_remove_bot
 
-    write (ud_absorb_recom, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
+    write (ud_absorb_recom, '(ES12.4, *(tr2, i8))') cur_time, step, &
     & nrPart_remove_recom, nrElec_remove_recom, nrIon_remove_recom
 
     ! Ions removed because their lifetime expired (remove_life). Same columns
     ! as the files above; only ions decay, so the electron column is always 0.
-    write (ud_absorb_life, '(ES12.4, *(tr2, i8))', iostat=IFAIL) cur_time, step, &
+    write (ud_absorb_life, '(ES12.4, *(tr2, i8))') cur_time, step, &
     & nrPart_remove_life, 0, nrIon_remove_life
 
     nrPart_removed = 0
@@ -929,7 +937,7 @@ contains
   ! step -- The current time step
   subroutine Write_Ramo_Current(step)
     integer, intent(in) :: step
-    integer             :: IFAIL, i
+    integer             :: i
     double precision    :: ramo_cur
     double precision    :: avg_part_speed, avg_elec_speed, avg_ion_speed
 
@@ -947,8 +955,7 @@ contains
     ramo_cur = sum(ramo_current) / cur_scale
     write(unit=ud_ramo, &
     & fmt='(ES12.4, tr2, i8, tr2, ES12.4, tr2, ES12.4, tr2, i8, tr2, i8, tr2, i8, tr2, ES12.4, tr2, &
-    & ES12.4, tr2, ES12.4, tr2, ES12.4, *(tr2, ES12.4))', &
-    & iostat=IFAIL) &
+    & ES12.4, tr2, ES12.4, tr2, ES12.4, *(tr2, ES12.4))') &
     & cur_time, step, ramo_cur, V_d, nrPart, nrElec, nrIon, avg_mob, avg_part_speed, &
     & avg_elec_speed, avg_ion_speed, (ramo_current(i), i = 1, nrSpecies)
 
@@ -1022,12 +1029,12 @@ contains
           ! Get particle species, i.e. electron, ion, hole, ...
           par_species = particles_species(i)
 
-          write(unit=ud_pos_data, fmt='(ES12.4, ES12.4, ES12.4, i2, ES12.4, ES12.4, ES12.4, ES12.4)', iostat=IFAIL) &
+          write(unit=ud_pos_data, fmt='(ES12.4, ES12.4, ES12.4, i2, ES12.4, ES12.4, ES12.4, ES12.4)') &
             par_pos(1), par_pos(2), par_pos(3), par_species, par_vel(1), par_vel(2), par_vel(3), par_speed
         end do
 
         ! Close the file
-        close(unit=ud_pos_data, iostat=IFAIL, status='keep')
+        close(unit=ud_pos_data, status='keep')
       end if
     end if
   end subroutine Write_Position_XYZ_Step
@@ -1080,18 +1087,18 @@ contains
           i = particles_atom_pointer(k)
           species = particles_species(i)
           ! print*,'Start writing'
-          write(unit=ud_atom_pos, iostat=IFAIL) particles_cur_pos(:,i), species
+          write(unit=ud_atom_pos) particles_cur_pos(:,i), species
           ! print*,'Stop writing'
         end do
         do k = 1, nrIon
           i = particles_ion_pointer(k)
           species = particles_species(i)
           ! print*,'Start writing'
-          write(unit=ud_atom_pos, iostat=IFAIL) particles_cur_pos(:,i), species
+          write(unit=ud_atom_pos) particles_cur_pos(:,i), species
           ! print*,'Stop writing'
         end do
         ! Close the file
-        close(unit=ud_atom_pos, iostat=IFAIL, status='keep')
+        close(unit=ud_atom_pos, status='keep')
       end if
     end if
   end subroutine Sample_Atom_Position
@@ -1150,12 +1157,12 @@ contains
           species = particles_species(i)
           if (species == species_elec) then
             ! print*,'Start writing'
-            write(unit=ud_elec_pos, iostat=IFAIL) particles_cur_pos(1,i), particles_cur_pos(2,i), particles_cur_pos(3,i), particles_nearest_dist(i)
+            write(unit=ud_elec_pos) particles_cur_pos(1,i), particles_cur_pos(2,i), particles_cur_pos(3,i), particles_nearest_dist(i)
             ! print*,'Stop writing'
           end if
         end do
         ! Close the file
-        close(unit=ud_elec_pos, iostat=IFAIL, status='keep')
+        close(unit=ud_elec_pos, status='keep')
       end if
     end if
   end subroutine Sample_Elec_Position
@@ -1183,18 +1190,18 @@ contains
       end if
 
       ! The first line in the file is the number of particles
-      write(unit=ud_part_data, fmt='(i8)', iostat=IFAIL) nrPart
+      write(unit=ud_part_data, fmt='(i8)') nrPart
 
       ! All the other lines are data about the particles, with each particle on its
       ! own line.
       ! Position, Velocity, Acceleration
       do i = 1, nrPart
-        write(unit=ud_part_data, fmt='(i8,ES12.4,ES12.4,ES12.4,i8,i8)', iostat=IFAIL) &
+        write(unit=ud_part_data, fmt='(i8,ES12.4,ES12.4,ES12.4,i8,i8)') &
             & particles_id(i), particles_cur_pos(:,i)/length_scale, particles_emitter(i), particles_step(i)
       end do
 
       ! Close the file
-      close(unit=ud_part_data, iostat=IFAIL, status='keep')
+      close(unit=ud_part_data, status='keep')
     else
       if (write_electron_data_file .eqv. .true.) then
         write(filename, '(a14, i0, a3)') 'out/electrons-', step, '.dt'
@@ -1207,20 +1214,20 @@ contains
         end if
 
         ! The first line in the file is the number of particles
-        write(unit=ud_elec_data, fmt='(i8)', iostat=IFAIL) nrElec
+        write(unit=ud_elec_data, fmt='(i8)') nrElec
 
         ! All the other lines are data about the particles, with each particle on its
         ! own line.
         ! Position, Velocity, Acceleration
         do i = 1, nrPart
           if (particles_species(i) == species_elec) then
-            write(unit=ud_elec_data, fmt='(i8,ES12.4,ES12.4,ES12.4,i8,i8)', iostat=IFAIL) &
+            write(unit=ud_elec_data, fmt='(i8,ES12.4,ES12.4,ES12.4,i8,i8)') &
             & particles_id(i), particles_cur_pos(:,i), particles_emitter(i), particles_step(i)
           end if
         end do
 
         ! Close the file
-        close(unit=ud_elec_data, iostat=IFAIL, status='keep')
+        close(unit=ud_elec_data, status='keep')
       end if
 
       if (write_ion_data_file .eqv. .true.) then
@@ -1234,20 +1241,20 @@ contains
         end if
 
         ! The first line in the file is the number of particles
-        write(unit=ud_ion_data, fmt='(i8)', iostat=IFAIL) nrIon
+        write(unit=ud_ion_data, fmt='(i8)') nrIon
 
         ! All the other lines are data about the particles, with each particle on its
         ! own line.
         ! Position, Velocity, Acceleration
         do i = 1, nrPart
           if (particles_species(i) == species_ion) then
-            write(unit=ud_ion_data, fmt='(i8,ES12.4,ES12.4,ES12.4,i8,i8)', iostat=IFAIL) &
+            write(unit=ud_ion_data, fmt='(i8,ES12.4,ES12.4,ES12.4,i8,i8)') &
             & particles_id(i), particles_cur_pos(:,i), particles_emitter(i), particles_step(i)
           end if
         end do
 
         ! Close the file
-        close(unit=ud_ion_data, iostat=IFAIL, status='keep')
+        close(unit=ud_ion_data, status='keep')
       end if
     end if
   end subroutine Write_Particle_Data

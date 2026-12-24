@@ -21,6 +21,8 @@ module mod_verlet
                                & a_foci, shift_z, pre_fac_E_tip, h_tip, r_tip
   implicit none
 
+  public
+
   ! RLC
   double precision :: V_rf = 0.0d0, V_rf_prev = 0.0d0, V_rf_next = 0.0d0
   double precision :: I_cur = 0.0d0, I_prev = 0.0d0
@@ -247,6 +249,8 @@ contains
       case (species_atom)
         nrFor = nrAtom
         nrStep = atom_time_interval
+      case default
+        error stop 'RUMDEED: ERROR unknown particle species'
     end select
 
     !$OMP PARALLEL DO PRIVATE(i, nrStep_i, nrStep2_i) &
@@ -261,6 +265,8 @@ contains
           i = particles_ion_pointer(k)
         case (species_atom)
           i = particles_atom_pointer(k)
+        case default
+          error stop 'RUMDEED: ERROR unknown particle species'
       end select
 
       ! Cap the step length at the number of steps the particle has existed
@@ -326,7 +332,7 @@ contains
       write(unit=ud_pos_test) par_pos(1), par_pos(2), par_pos(3)
     end do
 
-    close(unit=ud_pos_test, iostat=IFAIL, status='keep')
+    close(unit=ud_pos_test, status='keep')
   end subroutine Write_Position_Test
 
   ! ----------------------------------------------------------------------------
@@ -531,6 +537,8 @@ contains
           avg_elec_vel(:) = avg_elec_vel(:) + particles_cur_vel(:, i)
         case (species_ion)
           avg_ion_vel(:) = avg_ion_vel(:) + particles_cur_vel(:, i)
+        case default
+          continue ! There is no average for the atoms
       end select
       avg_part_vel(:) = avg_part_vel(:) + particles_cur_vel(:, i)
     end do
@@ -554,6 +562,8 @@ contains
       case (species_ion)
         nrFor = nrIon
         nrStep = atom_time_interval*1.0d0
+      case default
+        error stop 'RUMDEED: ERROR unknown particle species'
     end select
 
     !$OMP PARALLEL DO DEFAULT(NONE) &
@@ -571,6 +581,8 @@ contains
           i = particles_elec_pointer(k)
         case (species_ion)
           i = particles_ion_pointer(k)
+        case default
+          error stop 'RUMDEED: ERROR unknown particle species'
       end select
 
       ! Cap the step length at the number of steps the particle has existed
@@ -628,6 +640,8 @@ contains
           avg_elec_vel(:) = avg_elec_vel(:) + particles_cur_vel(:, i)
         case (species_ion)
           avg_ion_vel(:) = avg_ion_vel(:) + particles_cur_vel(:, i)
+        case default
+          continue ! There is no average for the atoms
       end select
       avg_part_vel(:) = avg_part_vel(:) + particles_cur_vel(:, i)
     end do
@@ -1592,7 +1606,7 @@ contains
       end if
     end do
 
-    close(unit=ud_accel, iostat=IFAIL, status='keep')
+    close(unit=ud_accel, status='keep')
   end subroutine Write_Acceleration_Test
 
 
@@ -2203,7 +2217,6 @@ contains
   ! The voltage
   subroutine Set_Voltage(step)
     integer, intent(in) :: step
-    integer             :: IFAIL
     ! !double precision    :: V_R, V_C
     ! !double precision    :: ramo_cur
 
@@ -2253,7 +2266,7 @@ contains
 
     !T_temp = 300.0d0 + (1250.0d0 - 300.0d0) * step / steps
 
-    write (ud_volt, '(ES12.4, tr2, i8, tr2, ES18.8)', iostat=IFAIL) &
+    write (ud_volt, '(ES12.4, tr2, i8, tr2, ES18.8)') &
           & cur_time, step, V_d, V_rf
   end subroutine Set_Voltage
 

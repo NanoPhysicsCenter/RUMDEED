@@ -4,7 +4,7 @@
 !
 program RUMDEED
 ! Vacuum
-  use iso_fortran_env
+  use, intrinsic :: iso_fortran_env
   use, intrinsic :: iso_c_binding, only: c_int
 #if defined(_OPENMP)
   use omp_lib
@@ -275,6 +275,9 @@ program RUMDEED
     call Clean_Up_Torus()
   case(EMISSION_MANUAL)
     call Clean_Up_Manual()
+  case default
+    ! Nothing to clean up
+    continue
   end select
 
   ! Make particles silently refused by Add_Particle visible: if this fires the
@@ -399,14 +402,14 @@ contains
       print '(a, i0)', 'RUMDEED: iostat = ', IFAIL
       print '(a, a)', 'RUMDEED: ', trim(iomsg)
       print '(a)', 'RUMDEED: Check every keyword against the input file section of the manual'
-      close(unit=ud_input, iostat=IFAIL, status='keep')
+      close(unit=ud_input, status='keep')
       ! A bad input file is a user error worth a non-zero exit status, so that
       ! job scripts and job arrays notice it.
       error stop 1
     end if
 
     ! Close the 'input' file
-    close(unit=ud_input, iostat=IFAIL, status='keep')
+    close(unit=ud_input, status='keep')
 
     if (V_s <= NOT_SET) then
       print '(a)', 'RUMDEED: ERROR V_S is missing from the input file'
@@ -656,7 +659,7 @@ contains
       error stop 1
     end if
     ! Cuba uses 4-byte integers, also in POLARSO builds
-    if ((cuba_mineval > cuba_maxeval) .or. (int(cuba_maxeval, kind=8) > 2147483647_8)) then
+    if ((cuba_mineval > cuba_maxeval) .or. (int(cuba_maxeval, kind=8) > 2147483647_int64)) then
       print '(a)', 'RUMDEED: ERROR CUBA_MAXEVAL must be from CUBA_MINEVAL to 2147483647'
       print '(a, i0, a, i0)', 'RUMDEED: CUBA_MINEVAL = ', cuba_mineval, ', CUBA_MAXEVAL = ', cuba_maxeval
       error stop 1
@@ -1023,6 +1026,7 @@ contains
     interface
       integer(c_int) function c_getpid() bind(C, name='getpid')
         import :: c_int
+        implicit none
       end function c_getpid
     end interface
     !integer, allocatable :: my_seed(:)
@@ -1046,8 +1050,8 @@ contains
           t = transfer(count, t)
        else
           call date_and_time(values=dt)
-          tms = (dt(1) - 1970) * 365_8 * 24 * 60 * 60 * 1000 &
-               + dt(2) * 31_8 * 24 * 60 * 60 * 1000 &
+          tms = (dt(1) - 1970) * 365_int64 * 24 * 60 * 60 * 1000 &
+               + dt(2) * 31_int64 * 24 * 60 * 60 * 1000 &
                + dt(3) * 24 * 60 * 60 * 60 * 1000 &
                + dt(5) * 60 * 60 * 1000 &
                + dt(6) * 60 * 1000 + dt(7) * 1000 &
@@ -1201,7 +1205,7 @@ contains
 #endif
 
     ! Close file 'init.dt'
-    close(unit=ud_init, iostat=IFAIL, status='keep')
+    close(unit=ud_init, status='keep')
 
     open(newunit=ud_init, iostat=IFAIL, file='out/init.bin', status='REPLACE', action='write', access='STREAM')
     if (IFAIL /= 0) then
@@ -1212,7 +1216,7 @@ contains
     write(unit=ud_init) epsilon_r, m_eeff, m_ieff, length_scale, time_scale, vel_scale, cur_scale, &
                         MAX_PARTICLES, MAX_EMITTERS, MAX_SECTIONS, MAX_LIFE_TIME
 
-    close(unit=ud_init, iostat=IFAIL, status='keep')
+    close(unit=ud_init, status='keep')
   end subroutine Write_Initial_Variables
 
 

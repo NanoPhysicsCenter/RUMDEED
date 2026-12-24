@@ -135,7 +135,7 @@ module mod_manual_emission
   subroutine Do_Manual_Emission(step)
     integer, intent(in)              :: step
     logical                          :: added ! False if the system is full
-    integer                          :: i, u, v, IFAIL, species
+    integer                          :: i, u, v, species
     integer                          :: Manual_Num_per
     double precision                 :: cur_time
     double precision, dimension(1:3) :: par_pos, par_vel, per_pos
@@ -143,7 +143,6 @@ module mod_manual_emission
     ! Note: the commented-out file-reading block below uses additional locals
     ! (x, y, z, emit_step, ud_file); re-add their declarations if it is enabled.
 
-    IFAIL = 0
     Manual_Num_per = 0 ! Number of periodic copies in each direction (0 = only the electron itself)
 
     nrElecEmitAll = 0
@@ -201,7 +200,7 @@ module mod_manual_emission
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
+    write (ud_emit, '(E14.6, *(tr8, i6))') cur_time, step, nrElecEmitAll, nrElec, &
                                                        & (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Manual_Emission
 

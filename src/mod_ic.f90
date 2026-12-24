@@ -9,6 +9,8 @@ module mod_ic
   use mod_hyperboloid_tip
   use mod_verlet
   implicit none
+
+  public
 contains
   function Accel_on_Tip(pos)
     double precision, dimension(1:3)             :: Accel_on_Tip
