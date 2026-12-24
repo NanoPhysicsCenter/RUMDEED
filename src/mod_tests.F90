@@ -2773,6 +2773,26 @@ contains
       pos = (/ 195.0d0, 125.0d0, 0.0d0 /) * length_scale
       call Assert_Close(w_theta_xy(pos, 1, sec), 4.20d0, 'Work function: circle or ring, top right value')
       call Assert_True((sec == 4), 'Work function: circle or ring, top right section')
+
+      ! Two Voronoi sites, with the border at the center of the emitter
+      num_vor_sites = 2
+      vor_sites_x = (/ 0.25d0, 0.75d0 /)
+      vor_sites_y = (/ 0.50d0, 0.50d0 /)
+      vor_w_theta = (/ 4.5d0, 4.7d0 /)
+      vor_sec     = (/ 1, 2 /)
+      call Scale_Voronoi_Sites()
+
+      pos = (/ 145.0d0, 80.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_voronoi(pos, 1, sec), 4.5d0, 'Voronoi: circle or ring, left of the center')
+      pos = (/ 155.0d0, 80.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_voronoi(pos, 1, sec), 4.7d0, 'Voronoi: circle or ring, right of the center')
+      deallocate(vor_sites_x, vor_sites_y, vor_w_theta, vor_sec)
+
+      ! Thermal-field emission treats every emitter as a rectangle
+      EMISSION_MODE = 9
+      pos = (/ 145.0d0, 75.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_xy(pos, 1, sec), 4.20d0, 'Work function: emitter type ignored in mode 9')
+      EMISSION_MODE = 0
     end do
 
     ! Leave a valid work function behind for any test that runs after this one

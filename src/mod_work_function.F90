@@ -235,11 +235,9 @@ contains
                 & vor_w_theta(i)
           error stop 1
         end if
-
-        ! Coordinates in the file should be given on scale from [0, 1]
-        vor_sites_x(i) = emitters_pos(1, 1) + vor_sites_x(i)*emitters_dim(1, 1)
-        vor_sites_y(i) = emitters_pos(2, 1) + vor_sites_y(i)*emitters_dim(2, 1)
       end do
+
+      call Scale_Voronoi_Sites()
     case default
       print '(a)', 'RUMDEED: ERROR UNKNOWN WORK FUNCTION TYPE'
       print *, WORK_TYPE
@@ -248,6 +246,32 @@ contains
 
     close(unit=ud_work)
   end subroutine Read_work_function
+
+  ! ----------------------------------------------------------------------------
+  ! The size in x and y of the area that the work function patterns cover. The
+  ! dimensions of a circle and a ring are the radius, and the pattern covers the
+  ! enclosing square. Thermal-field emission (mode 9) emits from a rectangle
+  ! whatever the emitter type is.
+  pure function Emitter_Size(emit)
+    integer, intent(in)              :: emit
+    double precision, dimension(1:2) :: Emitter_Size
+
+    Emitter_Size = emitters_dim(1:2, emit)
+    if (EMISSION_MODE == 9) return
+    if ((emitters_type(emit) == EMIT_CIRCLE) .or. (emitters_type(emit) == EMIT_RING)) then
+      Emitter_Size = 2.0d0*Emitter_Size
+    end if
+  end function Emitter_Size
+
+  ! ----------------------------------------------------------------------------
+  ! The Voronoi sites are given on a scale from 0 to 1. Lay them out over emitter 1.
+  subroutine Scale_Voronoi_Sites()
+    double precision, dimension(1:2) :: vor_size
+
+    vor_size = Emitter_Size(1)
+    vor_sites_x = emitters_pos(1, 1) + vor_sites_x*vor_size(1)
+    vor_sites_y = emitters_pos(2, 1) + vor_sites_y*vor_size(2)
+  end subroutine Scale_Voronoi_Sites
 
   ! Clean up stuff
   subroutine Work_fun_cleanup()
@@ -533,13 +557,10 @@ contains
 
       ! Scale x, y to unit square
       select case (emitters_Type(emit))
-        case (EMIT_RECTANGLE, EMIT_RECTANGLE_SPOTS)
+        case (EMIT_RECTANGLE, EMIT_RECTANGLE_SPOTS, EMIT_CIRCLE, EMIT_RING)
           ! The spot emitter is a rectangle as far as the emitter area goes, the
           ! spots only change where the particles are sampled (mod_photo_emission)
-          pos_scaled(1:2) = (pos(1:2) - emitters_pos(1:2, emit)) / emitters_dim(1:2, emit) ! Rectange
-        case (EMIT_CIRCLE, EMIT_RING)
-          ! The dimensions are the radius, the pattern covers the enclosing square
-          pos_scaled(1:2) = (pos(1:2) - emitters_pos(1:2, emit)) / (2.0d0 * emitters_dim(1:2, emit))
+          pos_scaled(1:2) = (pos(1:2) - emitters_pos(1:2, emit)) / Emitter_Size(emit)
         case default
           ! This select used to have no default, so for any other emitter type
           ! (including the 0 the emitter array holds when EMITTERS_TYPE is

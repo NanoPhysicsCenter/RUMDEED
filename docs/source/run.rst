@@ -241,7 +241,7 @@ Each following line then describes one spot with five numbers: the amplitude add
 x and y in nm, and the standard deviations in the x and y directions in nm.
 
 For the **Voronoi** model, the second line gives the number of Voronoi sites. Each following line then describes one site with four
-numbers: the x and y coordinates of the site on a scale from 0 to 1 over the emitter area, the work function value in eV, and the
+numbers: the x and y coordinates of the site on a scale from 0 to 1 over the rectangle, or over the square enclosing a circle or ring, the work function value in eV, and the
 section number of the site.
 
 It is important to note that these work function models are only supported for a single emitter.
