@@ -2693,7 +2693,7 @@ contains
   ! positions outside the emitter.
   subroutine Test_Work_Function_Checkerboard()
     double precision, dimension(1:3) :: pos
-    integer                          :: sec
+    integer                          :: sec, i
 
     print *, 'Starting checkerboard work function test'
 
@@ -2744,6 +2744,56 @@ contains
     pos = (/ -10.0d0, 130.0d0, 0.0d0 /) * length_scale ! Left of and above the emitter
     call Assert_Close(w_theta_xy(pos, 1, sec), 4.10d0, 'Work function: clamped in x and y')
     call Assert_True((sec == 3), 'Work function: clamped section in x and y')
+
+    ! The dimensions of a circle and a ring are the radius, and the pattern
+    ! covers the enclosing square. Points inside the emitter, 45 nm from the
+    ! center in x and y, for a radius of 100 nm and a center at (150, 80) nm.
+    emitters_pos(1:3, 1) = (/ 50.0d0, -20.0d0, 0.0d0 /) * length_scale
+    do i = 1, 2
+      if (i == 1) then
+        emitters_type(1) = EMIT_CIRCLE
+        emitters_dim(1:3, 1) = (/ 100.0d0, 100.0d0, 0.0d0 /) * length_scale
+      else
+        emitters_type(1) = EMIT_RING
+        emitters_dim(1:3, 1) = (/ 100.0d0, 100.0d0, 50.0d0 /) * length_scale
+      end if
+
+      pos = (/ 105.0d0, 35.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_xy(pos, 1, sec), 4.30d0, 'Work function: circle or ring, bottom left value')
+      call Assert_True((sec == 1), 'Work function: circle or ring, bottom left section')
+
+      pos = (/ 195.0d0, 35.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_xy(pos, 1, sec), 4.40d0, 'Work function: circle or ring, bottom right value')
+      call Assert_True((sec == 2), 'Work function: circle or ring, bottom right section')
+
+      pos = (/ 105.0d0, 125.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_xy(pos, 1, sec), 4.10d0, 'Work function: circle or ring, top left value')
+      call Assert_True((sec == 3), 'Work function: circle or ring, top left section')
+
+      pos = (/ 195.0d0, 125.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_xy(pos, 1, sec), 4.20d0, 'Work function: circle or ring, top right value')
+      call Assert_True((sec == 4), 'Work function: circle or ring, top right section')
+
+      ! Two Voronoi sites, with the border at the center of the emitter
+      num_vor_sites = 2
+      vor_sites_x = (/ 0.25d0, 0.75d0 /)
+      vor_sites_y = (/ 0.50d0, 0.50d0 /)
+      vor_w_theta = (/ 4.5d0, 4.7d0 /)
+      vor_sec     = (/ 1, 2 /)
+      call Scale_Voronoi_Sites()
+
+      pos = (/ 145.0d0, 80.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_voronoi(pos, 1, sec), 4.5d0, 'Voronoi: circle or ring, left of the center')
+      pos = (/ 155.0d0, 80.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_voronoi(pos, 1, sec), 4.7d0, 'Voronoi: circle or ring, right of the center')
+      deallocate(vor_sites_x, vor_sites_y, vor_w_theta, vor_sec)
+
+      ! Thermal-field emission treats every emitter as a rectangle
+      EMISSION_MODE = 9
+      pos = (/ 145.0d0, 75.0d0, 0.0d0 /) * length_scale
+      call Assert_Close(w_theta_xy(pos, 1, sec), 4.20d0, 'Work function: emitter type ignored in mode 9')
+      EMISSION_MODE = 0
+    end do
 
     ! Leave a valid work function behind for any test that runs after this one
     deallocate(w_theta_arr)
