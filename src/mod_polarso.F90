@@ -327,6 +327,7 @@ contains
                     ! print *, 'Polarso: dfgmres: solving'
                     call pardiso_64(pt,maxfct,mnum,mtype,33,nrGridActive,nnz_values,nnz_ia,nnz_col_index, &
                     & perm,nrhs,iparm,0,tmp(ipar(22):ipar(22)+nrGridActive-1),tmp(ipar(23):ipar(23)+nrGridActive-1),par_error)
+                    call check_pardiso_error(33_int64,par_error)
                 case (4)
                     if (dpar(7) <= 10.0d0**(-16)) then
                         ! print *, 'Polarso: Reached minimum tolerance'
@@ -659,13 +660,13 @@ contains
 
         ! call cpu_time(start)
         ! print *, 'Polarso: symbolic factorization'
-        call pardiso_setup_phase(11)
+        call pardiso_phase(11,1)
         iparm(27) = 0
         print *, 'Polarso: required memory:', iparm(17)*1e-6, 'Gb'
         ! print *, 'Polarso: numerical factorization'
-        call pardiso_setup_phase(22)
+        call pardiso_phase(22,1)
         ! print *, 'Polarso: solving'
-        call pardiso_setup_phase(33)
+        call pardiso_phase(33,1)
 
     end subroutine init_pardiso
 
@@ -677,35 +678,30 @@ contains
         end if
     end subroutine init_dfgmres
 
-    subroutine pardiso_setup_phase(phase)
-        ! Without a factorization there is no field, and the iterative solver
-        ! needs it as well
-        integer(kind=8), intent(in) :: phase
-        integer(kind=8) :: error
-
-        call pardiso_phase(phase,1,error)
-        if (error /= 0) then
-            print '(a, i0, a, i0)', 'RUMDEED: ERROR POLARSO could not set up the solver, PARDISO phase ', phase, &
-                  & ' failed with error code ', error
-            error stop 1
-        end if
-    end subroutine pardiso_setup_phase
-
-    subroutine pardiso_phase(phase,msg,error_code)
+    subroutine pardiso_phase(phase,msg)
         integer(kind=8), intent(in) :: phase, msg
-        integer(kind=8), intent(out), optional :: error_code
         integer(kind=8) :: error
 
         call pardiso_64(pt,maxfct,mnum,mtype,phase,nrGridActive,nnz_values,nnz_ia,nnz_col_index,perm,nrhs,iparm,msg,b,x,error)
-
-        if (error == 0) then
-            ! print *, '  Polarso: analysis and symbolic factorization successful'
-        else
-            print *, '  Polarso: phase', phase, 'failed with error code ', error
-        end if
-        if (present(error_code)) error_code = error
+        call check_pardiso_error(phase,error)
 
     end subroutine pardiso_phase
+
+    subroutine check_pardiso_error(phase,error)
+        ! Without PARDISO there is no field: the iterative solver needs it as
+        ! well, as the preconditioner. A failure to free the memory at the end
+        ! of the run (phase -1) is only reported.
+        integer(kind=8), intent(in) :: phase, error
+
+        if (error == 0) return
+        if (phase < 0) then
+            print '(a, i0)', 'RUMDEED: WARNING POLARSO could not free the memory of PARDISO, error code ', error
+            return
+        end if
+        print '(a, i0, a, i0)', 'RUMDEED: ERROR POLARSO could not solve for the field, PARDISO phase ', phase, &
+              & ' failed with error code ', error
+        error stop 1
+    end subroutine check_pardiso_error
 
 ! -------------------------------------------------------------------------------------------------------------
 ! ----- Voltage and field calculations ------------------------------------------------------------------------
