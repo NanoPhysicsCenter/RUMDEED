@@ -16,6 +16,7 @@ module mod_polarso
 
     ! Dependencies
     use, intrinsic :: iso_fortran_env, only: int64
+    use, intrinsic :: iso_c_binding, only: c_int
     use mod_global
     use mod_verlet
     use mod_pair
@@ -82,10 +83,38 @@ module mod_polarso
     namelist /polarso/ use_polarso, polarso_dim, polarso_pos, &
                    polarso_step, polarso_padding, write_field_files
 
+    ! OMP_DYNAMIC of the user, while the solver has it switched off
+    integer(kind=c_int) :: omp_dynamic_save
+
+    ! The C functions of the OpenMP library. MKL uses that library in the builds
+    ! with OPENMP=no as well, where the module omp_lib is not available.
+    interface
+        function get_omp_dynamic() bind(C, name='omp_get_dynamic')
+            import :: c_int
+            implicit none
+            integer(kind=c_int) :: get_omp_dynamic
+        end function get_omp_dynamic
+
+        subroutine set_omp_dynamic(dynamic_threads) bind(C, name='omp_set_dynamic')
+            import :: c_int
+            implicit none
+            integer(kind=c_int), value :: dynamic_threads
+        end subroutine set_omp_dynamic
+    end interface
+
 contains
 
     subroutine PL_Init_Solver() ! DONE
         ! Initialize environment based on input file
+
+        ! PARDISO crashes or asks for absurd amounts of memory if the number of
+        ! threads changes between its parallel regions, which OMP_DYNAMIC=true
+        ! does on a busy computer. PL_Clean_Up sets it back.
+        omp_dynamic_save = get_omp_dynamic()
+        if (omp_dynamic_save /= 0) then
+            print '(a)', 'RUMDEED: OMP_DYNAMIC is switched off while POLARSO is in use'
+            call set_omp_dynamic(0_c_int)
+        end if
 
         print *, 'Polarso: initializing grid'
         call init_grid()
@@ -630,13 +659,13 @@ contains
 
         ! call cpu_time(start)
         ! print *, 'Polarso: symbolic factorization'
-        call pardiso_phase(11,1)
+        call pardiso_setup_phase(11)
         iparm(27) = 0
         print *, 'Polarso: required memory:', iparm(17)*1e-6, 'Gb'
         ! print *, 'Polarso: numerical factorization'
-        call pardiso_phase(22,1)
+        call pardiso_setup_phase(22)
         ! print *, 'Polarso: solving'
-        call pardiso_phase(33,1)
+        call pardiso_setup_phase(33)
 
     end subroutine init_pardiso
 
@@ -648,8 +677,23 @@ contains
         end if
     end subroutine init_dfgmres
 
-    subroutine pardiso_phase(phase,msg)
+    subroutine pardiso_setup_phase(phase)
+        ! Without a factorization there is no field, and the iterative solver
+        ! needs it as well
+        integer(kind=8), intent(in) :: phase
+        integer(kind=8) :: error
+
+        call pardiso_phase(phase,1,error)
+        if (error /= 0) then
+            print '(a, i0, a, i0)', 'RUMDEED: ERROR POLARSO could not set up the solver, PARDISO phase ', phase, &
+                  & ' failed with error code ', error
+            error stop 1
+        end if
+    end subroutine pardiso_setup_phase
+
+    subroutine pardiso_phase(phase,msg,error_code)
         integer(kind=8), intent(in) :: phase, msg
+        integer(kind=8), intent(out), optional :: error_code
         integer(kind=8) :: error
 
         call pardiso_64(pt,maxfct,mnum,mtype,phase,nrGridActive,nnz_values,nnz_ia,nnz_col_index,perm,nrhs,iparm,msg,b,x,error)
@@ -659,6 +703,7 @@ contains
         else
             print *, '  Polarso: phase', phase, 'failed with error code ', error
         end if
+        if (present(error_code)) error_code = error
 
     end subroutine pardiso_phase
 
@@ -1220,6 +1265,7 @@ contains
         ! Clear pardiso memory
         print *, '  Polarso: clearing pardiso memory'
         call pardiso_phase(-1,0)
+        call set_omp_dynamic(omp_dynamic_save)
 
         ! Deallocate CSR matrix
         deallocate(nnz_values)

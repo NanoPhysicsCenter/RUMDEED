@@ -70,6 +70,17 @@ run_grid above-cathode   1 's/-50.0d0, 0.0d0/-50.0d0, 20.0d0/'
 run_grid four-points     0 's/polarso_step = 5.0d0/polarso_step = 60.0d0/'
 run_grid emitter-dim-z   0 '' 's/EMITTERS_DIM(1:3, 1) = 100.0d0, 100.0d0, 0.0d0/EMITTERS_DIM(1:3, 1) = 100.0d0, 100.0d0, 10.0d0/'
 
+# More threads than cores with OMP_DYNAMIC, where OpenMP changes the number of
+# threads during the run. PARDISO crashed when that was allowed.
+cores=""
+if command -v taskset > /dev/null; then cores="taskset -c 0-1"; fi
+export OMP_NUM_THREADS=8 OMP_DYNAMIC=true
+binary_save=$binary
+binary="$work_root/limited.sh"
+printf '#!/bin/bash\nexec %s "%s"\n' "$cores" "$binary_save" > "$binary"
+chmod +x "$binary"
+run_grid omp-dynamic     0 ''
+
 if [ "$failed" -ne 0 ]; then
   echo "Last lines of the log:"
   tail -n 30 "$log"
