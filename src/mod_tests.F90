@@ -268,6 +268,9 @@ contains
 
     print *, ''
     call Test_Image_Charge()
+#if defined(_POLARSO_)
+    call Test_Polarso_Field()
+#endif
 
 
     print *, ''
@@ -438,6 +441,92 @@ contains
     image_charge = use_ic
     N_ic_max = N_ic
   end subroutine Setup_Test_System
+
+#if defined(_POLARSO_)
+  !-----------------------------------------------------------------------------
+  ! The POLARSO field of one electron at the cathode and the anode, compared to
+  ! the image charge series. The first grid fits the gap, the second and third
+  ! do not and must still end at the anode. The third is for a ring emitter,
+  ! whose EMITTERS_DIM(3) is a width and not a height.
+  subroutine Test_Polarso_Field()
+    use mod_polarso, only: PL_Init_Solver, PL_Calculate_Field, PL_Calculate_Field_At, PL_Clean_Up
+    double precision, parameter              :: d_test = 200.0d0*length_scale, V_test = 400.0d0
+    double precision, parameter              :: tolerance = 0.05d0
+    double precision, dimension(1:3), parameter :: polarso_steps = (/ 10.0d0, 9.0d0, 9.0d0 /)
+    character(len=20), dimension(1:3), parameter :: names = [character(len=20) :: 'fitting grid', &
+      & 'rounded grid', 'ring emitter']
+    double precision, dimension(1:3)         :: pos, vel, field, dim_save, pos_save
+    double precision                         :: exact, error_max
+    integer                                  :: k, i, j, type_save
+
+    print '(a)', 'Starting POLARSO field test'
+
+    dim_save = emitters_dim(:, 1)
+    pos_save = emitters_pos(:, 1)
+    type_save = emitters_type(1)
+
+    do k = 1, size(names)
+      call Setup_Test_System(d_test, 0.25d-15, 10, V_test, .true., 0)
+      emitters_pos(:, 1) = (/ -50.0d0, -50.0d0, 0.0d0 /)*length_scale
+      emitters_dim(:, 1) = (/ 50.0d0, 50.0d0, merge(40.0d0, 0.0d0, k == 3) /)*length_scale
+      emitters_ring(1:2, 1) = (/ 50.0d0, 10.0d0 /)*length_scale
+      emitters_type(1) = merge(EMIT_RING, EMIT_RECTANGLE, k == 3)
+
+      use_polarso = .true.
+      polarso_dim = (/ 500.0d0, 500.0d0, 200.0d0 /)*length_scale
+      polarso_pos = (/ -250.0d0, -250.0d0, 0.0d0 /)*length_scale
+      polarso_step = polarso_steps(k)*length_scale
+      polarso_padding = 0.0d0
+
+      pos = (/ 0.0d0, 0.0d0, 100.0d0 /)*length_scale
+      vel = 0.0d0
+      call Add_Particle(pos, vel, species_elec, 1, 1, -1)
+      call PL_Init_Solver()
+      call PL_Calculate_Field()
+
+      do j = 0, 1 ! Cathode and anode
+        error_max = 0.0d0
+        do i = 0, 6
+          ! Just below the anode, roundoff can place it outside of the grid
+          pos = (/ 10.0d0*i*length_scale, 0.0d0, j*d_test*(1.0d0 - 1.0d-9) /)
+          field = PL_Calculate_Field_At(pos)
+          exact = Electron_Field_z(pos(1), pos(3), 0.5d0*d_test, d_test)
+          error_max = max(error_max, abs((field(3) + V_test/d_test)/exact - 1.0d0))
+        end do
+        print '(a, es10.2)', 'POLARSO field test: largest relative error ', error_max
+        call Assert_True(error_max < tolerance, 'POLARSO field, '//trim(names(k))//merge(': anode  ', ': cathode', j == 1))
+      end do
+
+      call PL_Clean_Up()
+      use_polarso = .false.
+    end do
+
+    emitters_dim(:, 1) = dim_save
+    emitters_pos(:, 1) = pos_save
+    emitters_type(1) = type_save
+    call Setup_Test_System(1000.0d0*length_scale, 0.25d-15, 100, 2.0d3, .true., 0)
+
+    print '(a)', 'POLARSO field test finished'
+
+  contains
+    ! z-component of the field a distance rho from an electron at height z_e
+    ! between two grounded plates at 0 and gap
+    double precision function Electron_Field_z(rho, z, z_e, gap)
+      double precision, intent(in) :: rho, z, z_e, gap
+      double precision             :: dz
+      integer                      :: n
+
+      Electron_Field_z = 0.0d0
+      do n = -200, 200
+        dz = z - (2.0d0*n*gap + z_e)
+        Electron_Field_z = Electron_Field_z - dz/sqrt(rho**2 + dz**2)**3
+        dz = z - (2.0d0*n*gap - z_e)
+        Electron_Field_z = Electron_Field_z + dz/sqrt(rho**2 + dz**2)**3
+      end do
+      Electron_Field_z = Electron_Field_z*q_0/(4.0d0*pi*epsilon_0)
+    end function Electron_Field_z
+  end subroutine Test_Polarso_Field
+#endif
 
   subroutine Test_Acceleration_Without_Image_Charge()
     double precision, dimension(1:3) :: R_1, R_1a, R_1b

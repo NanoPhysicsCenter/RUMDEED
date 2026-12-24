@@ -112,6 +112,11 @@ POLARSO stops with an error message if such a file is present. The ``polarso`` n
 also accepts the grid parameters ``polarso_dim``, ``polarso_pos``, ``polarso_step`` and
 ``polarso_padding``, and the flag ``write_field_files`` (see mod_polarso.F90).
 
+All lengths are in nm. The grid must start at the cathode, so ``polarso_pos(3)`` must be 0, and it
+needs at least four points in each direction. Its size is rounded up to a whole number of
+``polarso_step``, but it never goes past the anode: there the spacing in z is reduced instead. The
+cathode is flat and the third number of ``EMITTERS_DIM`` is not a height.
+
 Cuba library
 ------------
 The code uses the `Cuba library <https://feynarts.de/cuba/>`_ for numerical integration :cite:p:`HAHN200578`.

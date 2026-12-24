@@ -71,12 +71,11 @@ module mod_polarso
     ! Discretization
     integer(kind=8), allocatable, dimension(:) :: gridPoints, gridPointsActive
     real(kind=8) :: hx, hy, hz
-    real(kind=8) :: emitter_radius, min_d
     real(kind=8), dimension(3) :: h_grid ! Grid spacing (renamed from h to avoid clash with Planck's constant in mod_global)
     real(kind=8), dimension(3) :: div_h, div_h2, div_h3
     real(kind=8), dimension(3,2) :: elec_lim, grid_lim, emit_lim
     integer(kind=8) :: Nx, Ny, Nz, nrGrid, nrGridActive, NxNy
-    logical :: anode_in_grid, cathode_in_grid
+    logical :: anode_in_grid
 
     ! Input file
     namelist /polarso/ use_polarso, polarso_dim, polarso_pos, &
@@ -133,16 +132,22 @@ contains
         close(unit=ud_polarso, iostat=IFAIL, status='keep')
 
         if (use_polarso .eqv. .true.) then
-          if (polarso_step <= 0.0d0) then
+          ! Written so that a NaN is rejected as well
+          if (.not. (polarso_step > 0.0d0)) then
             print '(a, es12.4)', 'RUMDEED: ERROR polarso_step is missing or not positive, polarso_step = ', polarso_step
             error stop 1
           end if
-          if (any(polarso_dim <= 0.0d0)) then
+          if (.not. all(polarso_dim > 0.0d0)) then
             print '(a, 3es12.4)', 'RUMDEED: ERROR polarso_dim is missing or not positive, polarso_dim = ', polarso_dim
             error stop 1
           end if
-          if (polarso_padding < 0.0d0) then
+          if (.not. (polarso_padding >= 0.0d0)) then
             print '(a, es12.4)', 'RUMDEED: ERROR polarso_padding must not be negative, polarso_padding = ', polarso_padding
+            error stop 1
+          end if
+          if (.not. (abs(polarso_pos(3)) <= 0.0d0)) then
+            print '(a, es12.4)', 'RUMDEED: ERROR the POLARSO grid must start at the cathode, polarso_pos(3) must be 0 but is ', &
+                  & polarso_pos(3)
             error stop 1
           end if
         end if
@@ -318,26 +323,43 @@ contains
 
 
     subroutine init_grid() ! DONE
-        ! Initialize parameters and store points that are outside of the emitter or one layer within it
+        ! Set up the grid. It starts at the cathode, z = 0. The emitters are flat
+        ! parts of the cathode. Their EMITTERS_DIM(3) is not a height (it is the
+        ! width of a ring), and the uniform applied field that calculate_field
+        ! adds is only right for flat electrodes. All grid points are unknowns.
         integer(kind=8) :: i, axis
         integer(kind=8), dimension(3) :: boundaries
         real(kind=8) :: Lx, Ly, Lz
 
-        allocate(newCharge_index(8,max_particles), newCharge_density(8,max_particles), oldCharge_index(8,max_particles))
+        Lx = polarso_dim(1) + 2.0d0*polarso_padding
+        Ly = polarso_dim(2) + 2.0d0*polarso_padding
+        Lz = min(polarso_dim(3), box_dim(3))
 
+        ! Whole number of steps, rounded up. The tolerance avoids an extra step
+        ! from roundoff when the size is a multiple of the step.
+        Nx = ceiling(Lx/polarso_step - 1.0d-6, kind=8) + 1
+        Ny = ceiling(Ly/polarso_step - 1.0d-6, kind=8) + 1
+        Nz = ceiling(Lz/polarso_step - 1.0d-6, kind=8) + 1
 
-        Lx = polarso_dim(1)+2.0d0*polarso_padding; Ly = polarso_dim(2)+2.0d0*polarso_padding; Lz = polarso_dim(3)
+        ! The one-sided differences at the boundaries reach three points inwards
+        if (min(Nx, Ny, Nz) < 4) then
+            print '(a)', 'RUMDEED: ERROR the POLARSO grid needs at least 4 points in each direction, reduce polarso_step'
+            print '(a, 3(tr1, i0))', 'RUMDEED: Number of points in x, y and z:', Nx, Ny, Nz
+            error stop 1
+        end if
 
-        Nx = ceiling(Lx / polarso_step)+1; Ny = ceiling(Ly / polarso_step)+1; Nz = ceiling(Lz / polarso_step)+1
-        Lx = (Nx-1)*polarso_step; Ly = (Ny-1)*polarso_step; Lz = (Nz-1)*polarso_step
+        Lx = (Nx-1)*polarso_step
+        Ly = (Ny-1)*polarso_step
+        ! If the rounding takes the grid past the anode, end it there with a
+        ! smaller spacing in z
+        Lz = min((Nz-1)*polarso_step, box_dim(3))
 
-        ! hx = Lx / (Nx-1)
-        ! hy = Ly / (Ny-1)
-        ! hz = Lz / (Nz-1)
         hx = Lx/(Nx-1)
         hy = Ly/(Ny-1)
         hz = Lz/(Nz-1)
         h_grid = (/hx, hy, hz/)
+
+        allocate(newCharge_index(8,max_particles), newCharge_density(8,max_particles), oldCharge_index(8,max_particles))
 
         ! Physical limits of the grid
         elec_lim(1,:) = (/polarso_pos(1), polarso_pos(1)+polarso_dim(1)/)
@@ -354,28 +376,16 @@ contains
 
         ! print *, 'Polarso: grid limits:', grid_lim(1,:), grid_lim(2,:), grid_lim(3,:)
 
-        ! Emitter limits
+        ! Emitter limits, only used by Write_Polarso_Data
         emit_lim(1,:) = (/emitters_pos(1,1), emitters_pos(1,1)+emitters_dim(1,1)/)
         emit_lim(2,:) = (/emitters_pos(2,1), emitters_pos(2,1)+emitters_dim(2,1)/)
-        emit_lim(3,:) = (/emitters_pos(3,1), emitters_pos(3,1)+emitters_dim(3,1)/)
-        ! print *, 'Polarso: emitter limits:', emit_lim(1,:), emit_lim(2,:), emit_lim(3,:)
+        emit_lim(3,:) = 0.0d0
 
-        ! The physical anode is the plane z = polarso_pos(3) + box_dim(3). The
-        ! top grid plane carries anode (Dirichlet) rows only when it coincides
-        ! with that plane (within half a cell, to be safe against roundoff in
-        ! hz and against polarso_dim(3) being rounded up to a whole number of
-        ! steps). Otherwise the solver window ends below the anode and the top
-        ! plane gets open-boundary rows like the lateral boundaries.
-        anode_in_grid = (abs(grid_lim(3,2) - (polarso_pos(3) + box_dim(3))) < 0.5d0*hz)
-
-        ! Likewise the bottom grid plane is the grounded cathode plane (the
-        ! conductor the emitter sits on, z = 0 in the planar model) only when
-        ! the window starts there.
-        cathode_in_grid = (abs(grid_lim(3,1)) < 0.5d0*hz)
-
-        ! print *, 'Polarso: emitter limits:', emit_lim(1,:), emit_lim(2,:), emit_lim(3,:)
-
-        ! emit_lim = grid_lim
+        ! The top grid plane carries anode (Dirichlet) rows only when it
+        ! coincides with the anode, within half a cell. Otherwise the solver
+        ! window ends below the anode and the top plane gets open-boundary rows
+        ! like the lateral boundaries.
+        anode_in_grid = (abs(grid_lim(3,2) - box_dim(3)) < 0.5d0*hz)
 
         NxNy = Nx*Ny
         nrGrid = Nx*Ny*Nz
@@ -387,30 +397,17 @@ contains
         ! partial_update_charge carries the matching hz**2 factor.
         div_h2 = (/(hz*hz)/(hx*hx), (hz*hz)/(hy*hy), 1.0d0/)
 
-        emitter_radius = emitters_dim(1,1)
-
         allocate(gridPoints(nrGrid), gridPointsActive(nrGrid))
 
         nrGridActive = 0
         nnz = 0
-        min_d = length_scale**4
 
         ! $OMP PARALLEL DO DEFAULT (NONE) &
         ! $OMP& SHARED(nrGrid, gridPoints, gridPointsActive) &
         ! $OMP& PRIVATE(i,a,boundaries) &
         ! $OMP& REDUCTION(+:nrGridActive, nnz)
         do i=1,nrGrid
-            if (is_emitter(i) == 1) then
-                if (is_first_layer(i) == 1) then
-                    nrGridActive = nrGridActive + 1
-                    gridPointsActive(nrGridActive) = i
-                    gridPoints(i) = nrGridActive
-
-                    nnz = nnz + 1
-                else
-                    gridPoints(i) = 0
-                end if
-            else if ((is_anode(i) == 1) .or. (is_cathode(i) == 1)) then
+            if ((is_anode(i) == 1) .or. (is_cathode(i) == 1)) then
                 nrGridActive = nrGridActive + 1
                 gridPointsActive(nrGridActive) = i
                 gridPoints(i) = nrGridActive
@@ -471,16 +468,7 @@ contains
         ! $OMP& REDUCTION(+:nnz_values, b, center)
         do g=1,nrGridActive
             i = gridPointsActive(g)
-            if (is_emitter(i) == 1) then
-                ! Place the center
-                nnz_center(g) = center
-                next_center = center + 1
-                ! Place the column indices
-                nnz_ia(g) = center
-                nnz_col_index(center) = g
-                ! Place the values
-                call insert_emitter_boundary(g)
-            else if ((is_anode(i) == 1) .or. (is_cathode(i) == 1)) then
+            if ((is_anode(i) == 1) .or. (is_cathode(i) == 1)) then
                 ! Place the center
                 nnz_center(g) = center
                 next_center = center + 1
@@ -784,7 +772,7 @@ contains
     subroutine full_update_rhs()
         integer(kind=8) :: i
         ! Rebuild the RHS from scratch each time step. All boundary rows are
-        ! homogeneous (emitter and anode grounded, see insert_anode_boundary),
+        ! homogeneous (cathode and anode grounded, see insert_anode_boundary),
         ! so only the deposited space charge contributes.
         b = 0.0d0
         oldNrCharge = newNrCharge
@@ -813,16 +801,6 @@ contains
         end do
     end subroutine partial_remove_rhs
 
-    subroutine insert_emitter_boundary(g)
-        integer(kind=8), intent(in) :: g
-        integer(kind=8) :: center
-
-        center = nnz_center(g)
-
-        nnz_values(center) = 1.0d0
-        b(g) = 0.0d0
-    end subroutine insert_emitter_boundary
-
     subroutine insert_anode_boundary(g)
         integer(kind=8), intent(in) :: g
         integer(kind=8) :: center
@@ -830,8 +808,7 @@ contains
         center = nnz_center(g)
 
         nnz_values(center) = 1.0d0
-        ! Grounded electrode planes (anode, and the cathode plane outside the
-        ! emitter): the solver computes only the space-charge potential, with
+        ! Grounded electrode planes (anode, and the cathode with the emitters): the solver computes only the space-charge potential, with
         ! every conductor at 0 V. The applied vacuum field -V_d/d is
         ! superposed analytically in calculate_field, which also keeps the
         ! field correct when the solver window is shorter than the gap. For
@@ -971,19 +948,6 @@ contains
 ! ----- Boundary conditions ---------------------------------------------------
 ! -----------------------------------------------------------------------------
 
-    function charge_voltage(charge_pos, i) ! DONE
-        ! Calculate the boundary value for an electron
-        real(kind=8), dimension(3), intent(in) :: charge_pos
-        integer(kind=8), intent(in) :: i
-        real(kind=8), dimension(3) :: grid_coord
-        real(kind=8) :: charge_voltage, r
-
-        grid_coord = cart_coord(i)
-        r = norm2(grid_coord - charge_pos) + min_d
-
-        charge_voltage = -q_0 / (4.0d0*pi*epsilon_0*r)
-    end function charge_voltage
-
     subroutine full_update_charge()
         integer(kind=8) :: k, i, charge_slot
         if (allocated(newCharge_density)) then
@@ -1050,7 +1014,7 @@ contains
             do m=1,4
                 g = cube_id(l,m)
 
-                if ((is_emitter(g) == 0) .and. (is_anode(g) == 0) .and. (is_cathode(g) == 0)) then
+                if ((is_anode(g) == 0) .and. (is_cathode(g) == 0)) then
                     node_pos = cart_coord(g)
 
                     dx = abs(elec_pos(1) - node_pos(1))
@@ -1210,86 +1174,17 @@ contains
     end function is_anode
 
     function is_cathode(i)
-        ! Returns 1 if the point lies on the bottom grid plane and that plane
-        ! is the grounded cathode plane the emitter sits on (see
-        ! cathode_in_grid in init_grid). The emitter itself is handled
-        ! separately by is_emitter / is_first_layer.
+        ! Returns 1 if the point lies on the bottom grid plane, the grounded
+        ! cathode with the emitters
         integer(kind=8), intent(in) :: i
         integer(kind=8) :: is_cathode
 
         is_cathode = 0
-        if (cathode_in_grid .and. ((i-1)/NxNy == 0)) then
+        if ((i-1)/NxNy == 0) then
             is_cathode = 1
         end if
 
     end function is_cathode
-
-    function is_emitter(i)
-        ! Returns 1 if point is within the emitter and 0 otherwise
-        integer(kind=8), intent(in) :: i
-        integer(kind=8) :: is_emitter
-        real(kind=8), dimension(3) :: point_coord
-        real(kind=8) :: point_radius
-
-        is_emitter = 0
-
-        point_coord = cart_coord(i)
-
-        if (point_coord(3) <= emit_lim(3,2)) then
-            select case (emitters_type(1))
-                case (1) ! Circle
-                    point_radius = sqrt(point_coord(1)**2 + point_coord(2)**2)
-                    if (point_radius <= emitter_radius) then
-                        is_emitter = 1
-                    else
-                        is_emitter = 0
-                    end if
-
-                case (2) ! Rectangle
-                    if ((emit_lim(1,1) <= point_coord(1)) .and. (point_coord(1) <= emit_lim(1,2)) &
-                        .and. (emit_lim(2,1) <= point_coord(2)) .and. (point_coord(2) <= emit_lim(2,2))) then
-                        is_emitter = 1
-                    else
-                        is_emitter = 0
-                    end if
-                case (4) ! Ring, centered at pos + dim (see Ring_Position in mod_field_emission_v2)
-                    point_radius = sqrt((point_coord(1) - emit_lim(1,2))**2 + (point_coord(2) - emit_lim(2,2))**2)
-                    ! The tolerance keeps grid points that lie on the edge from dropping out through rounding
-                    if ((point_radius <= emitters_ring(1,1) + 1.0d-6*hx) .and. (point_radius >= emitters_ring(2,1) - 1.0d-6*hx)) then
-                        is_emitter = 1
-                    else
-                        is_emitter = 0
-                    end if
-            end select
-        end if
-
-    end function is_emitter
-
-    function is_first_layer(i)
-        ! Returns 1 if point is within the first layer of the emitter and 0 otherwise
-        integer(kind=8), intent(in) :: i
-        integer(kind=8) :: axis, is_first_layer, nr_surrounding
-
-
-        nr_surrounding = 0
-        is_first_layer = 0
-
-        if (is_emitter(i) == 1) then
-            do axis=1,3
-                if (is_emitter(move(i,1,axis)) == 1) then
-                    nr_surrounding = nr_surrounding + 1
-                end if
-                if (is_emitter(move(i,-1,axis)) == 1) then
-                    nr_surrounding = nr_surrounding + 1
-                end if
-            end do
-
-            if (nr_surrounding < 6) then
-                is_first_layer = 1
-            end if
-        end if
-
-    end function is_first_layer
 
     function is_inside(pos)
         real(kind=8), dimension(3), intent(in) :: pos
@@ -1331,6 +1226,7 @@ contains
         deallocate(b)
         deallocate(newCharge_index)
         deallocate(newCharge_density)
+        deallocate(oldCharge_index)
         deallocate(gridPoints)
         deallocate(gridPointsActive)
         deallocate(x)
@@ -1419,7 +1315,7 @@ contains
                 pl_field = PL_Calculate_Field_At(cur_pos)
                 ic_field = Calc_Field_at(cur_pos)
                 ! print *, 'Polarso: writing: x=',test_pos(1), ' y=',test_pos(2), ' z=',test_pos(3)
-                ! write(unit=ud_lp_voltage,iostat=IFAIL) i, j, voltage(k), is_emitter(k)
+                ! write(unit=ud_lp_voltage,iostat=IFAIL) i, j, voltage(k)
                 write(unit=ud_pl_field,iostat=IFAIL) i, j, pl_field(3)
                 write(unit=ud_ic_field,iostat=IFAIL) i, j, ic_field(3)
             end do
@@ -1483,7 +1379,7 @@ contains
         integer(kind=8) :: i
 
         do i=1,3
-            trilinear_interpolate(i) = f1(i) + (f2(i)-f1(i))/(x2-x1+min_d)*(xi-x1)
+            trilinear_interpolate(i) = f1(i) + (f2(i)-f1(i))/(x2-x1)*(xi-x1)
         end do
 
     end function trilinear_interpolate

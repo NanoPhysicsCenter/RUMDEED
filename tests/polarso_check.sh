@@ -44,6 +44,32 @@ if grep -q 'Polarso: switching to iterative solver' "$log"; then
   failed=1
 fi
 
+# run_grid <name> <expected status> <sed script for polarso> [<sed script for input>]
+run_grid() {
+  local dir="$work_root/$1" result
+  mkdir -p "$dir/pos" "$dir/accel"
+  cp "$case_dir"/laser "$case_dir"/work "$dir/"
+  sed "$3" "$case_dir/polarso" > "$dir/polarso"
+  sed "s/STEPS = 20/STEPS = 2/; ${4:-}" "$case_dir/input" > "$dir/input"
+  (cd "$dir" && OMP_NUM_THREADS=${OMP_NUM_THREADS:-2} "$binary" > log 2>&1)
+  result=$?
+  if [ "$result" -eq "$2" ] && { [ "$2" -eq 0 ] || grep -q 'RUMDEED: ERROR.*\(polarso\|POLARSO\)' "$dir/log"; }; then
+    echo "PASSED: $1 (exit $result)"
+  else
+    echo "FAILED: $1 (exit $result, expected $2)"
+    tail -n 5 "$dir/log"
+    failed=1
+  fi
+}
+
+run_grid zero-step       1 's/polarso_step = 5.0d0/polarso_step = 0.0d0/'
+run_grid nan-step        1 's/polarso_step = 5.0d0/polarso_step = NaN/'
+run_grid zero-size       1 's/polarso_dim = 100.0d0/polarso_dim = 0.0d0/'
+run_grid coarse-grid     1 's/polarso_step = 5.0d0/polarso_step = 100.0d0/'
+run_grid above-cathode   1 's/-50.0d0, 0.0d0/-50.0d0, 20.0d0/'
+run_grid four-points     0 's/polarso_step = 5.0d0/polarso_step = 60.0d0/'
+run_grid emitter-dim-z   0 '' 's/EMITTERS_DIM(1:3, 1) = 100.0d0, 100.0d0, 0.0d0/EMITTERS_DIM(1:3, 1) = 100.0d0, 100.0d0, 10.0d0/'
+
 if [ "$failed" -ne 0 ]; then
   echo "Last lines of the log:"
   tail -n 30 "$log"
