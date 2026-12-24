@@ -125,14 +125,14 @@ l_const = e / (4.0*pi*epsilon_0) # eV^{2} V^{-1} m
 # F the field in V/m, only its magnitude matters
 # w_theta the work function in eV
 # Both are 1 in the limit of zero field. xlogy(l, l) is l*log(l), with the limit 0 for l = 0.
-# Unlike the Fortran code they do not limit l to 1 (barrier below the Fermi level).
+# l is limited to 1, as in the Fortran code: above it the barrier is below the Fermi level.
 def t_y(F, w_theta):
-    l = l_const * np.abs(F) / w_theta**2 # l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
+    l = np.minimum(l_const * np.abs(F) / w_theta**2, 1.0) # l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
     t_y = 1.0 + l/9.0 - xlogy(l, l)/18.0
     return t_y
 
 def v_y(F, w_theta):
-    l = l_const * np.abs(F) / w_theta**2 # l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
+    l = np.minimum(l_const * np.abs(F) / w_theta**2, 1.0) # l = y^2, y = 3.79E-4 * sqrt(F_old) / w_theta
     v_y = 1.0 - l + xlogy(l, l)/6.0
     return v_y
 

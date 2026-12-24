@@ -37,7 +37,7 @@ def write_w_theta(workfunction):
 # Gauss pulse parameters: mu (center); sigma (width); Amplitude
 def write_laser(laser):
     filename = 'laser'
-    np.savetxt(filename, laser , fmt='%2.3f', header='2 1 2', comments='')
+    np.savetxt(filename, laser , fmt='%2.3f', header='1 1 2', comments='')
     return None
 
 # Write Fortran input file
