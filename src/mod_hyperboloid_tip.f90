@@ -8,6 +8,8 @@ module mod_hyperboloid_tip
   use mod_global
   implicit none
 
+  public
+
   !Hyperbolid tip
   double precision            :: a_foci ! a_foci = d + 2.5 Foci
   double precision            :: theta_tip ! theta = arccos(d/a_foci) Radius of curvature of the tip

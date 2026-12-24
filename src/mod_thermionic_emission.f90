@@ -44,6 +44,7 @@ module mod_thermionic_emission
 
       ! Interface for the MC integration submodule
       module subroutine Do_Surface_Integration_TE(emit, N_sup)
+        implicit none
         integer, intent(in)  :: emit ! The emitter to do the integration on
         integer, intent(out) :: N_sup ! Number of electrons
       end subroutine Do_Surface_Integration_TE
@@ -88,7 +89,7 @@ contains
 
   subroutine Do_Thermionic_Emission(step)
     integer, intent(in) :: step
-    integer             :: i, IFAIL
+    integer             :: i
     double precision    :: cur_time
 
     nrElecEmitAll = 0
@@ -104,7 +105,7 @@ contains
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmitAll, &
+    write (ud_emit, '(E14.6, *(tr8, i6))') cur_time, step, nrElecEmitAll, &
                                                        & nrElec, (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Thermionic_Emission
 

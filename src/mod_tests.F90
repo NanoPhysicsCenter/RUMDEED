@@ -167,7 +167,7 @@ contains
     ! This subroutine gets called from main when the emitters should emit the electrons
   subroutine Do_Test_Emission(step)
     integer, intent(in)              :: step
-    integer                          :: i, IFAIL = 0, emit_step, species
+    integer                          :: i, emit_step, species
     double precision                 :: cur_time, x, y, z
     integer                          :: ud_file
     double precision, dimension(1:3) :: par_pos, par_vel
@@ -225,7 +225,7 @@ contains
     call Add_Particle(par_pos, par_vel, species, step, 1, -1, 1)
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
+    write (ud_emit, '(E14.6, *(tr8, i6))') cur_time, step, nrElecEmitAll, nrElec, &
                                                       & (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Test_Emission
 
@@ -838,7 +838,7 @@ contains
 
     integer                          :: i, steps_res
 
-    logical                          :: found_res = .false. ! Set to true if
+    logical                          :: found_res ! Set to true if
                                                             ! the electron has
                                                             ! been absorbed
 
@@ -857,6 +857,7 @@ contains
     par_vel = 0.0d0
     call Add_Particle(R_1, par_vel, species_elec, 1, 1, -1)
 
+    found_res = .false.
     do i = 1, steps
 
       ! Do Emission
@@ -1232,6 +1233,8 @@ contains
           if ((k >= 1) .and. (k <= nrIon)) j = particles_ion_pointer(k)
         case (species_atom)
           if ((k >= 1) .and. (k <= nrAtom)) j = particles_atom_pointer(k)
+        case default
+          continue ! j = -1 is a mismatch
       end select
       if (j /= i) Count_Pointer_Mismatches = Count_Pointer_Mismatches + 1
     end do
@@ -1476,6 +1479,8 @@ contains
               call Mark_Particles_Remove(i, remove_bot)
             case (species_atom)
               call Mark_Particles_Remove(i, remove_ion)
+            case default
+              error stop 'RUMDEED: ERROR unknown particle species'
           end select
           nrMarked = nrMarked + 1
         end if

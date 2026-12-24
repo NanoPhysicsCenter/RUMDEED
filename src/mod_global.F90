@@ -7,6 +7,8 @@
 module mod_global
   implicit none
 
+  public
+
   !integer, parameter :: CHUNK_SIZE = 1000
 
   ! ----------------------------------------------------------------------------
@@ -492,10 +494,12 @@ module mod_global
   ! emission / geometry used.
   interface
     subroutine Check_Boundary(i)
+      implicit none
       integer, intent(in) :: i
     end subroutine Check_Boundary
 
     function Electric_Field(pos_xyz, org_pos, is_surface) result(field_E)
+      implicit none
       double precision, dimension(1:3), intent(in)           :: pos_xyz
       double precision, dimension(1:3), intent(in), optional :: org_pos
       logical, intent(in), optional                          :: is_surface
@@ -503,10 +507,12 @@ module mod_global
     end function Electric_Field
 
     subroutine Do_Emission(step)
+      implicit none
       integer, intent(in) :: step
     end subroutine Do_Emission
 
     function Image_Charge_effect(pos_1, pos_2)
+      implicit none
       double precision, dimension(1:3)             :: Image_Charge_effect
       double precision, dimension(1:3), intent(in) :: pos_1, pos_2 ! Image charge effects of pos_2 on pos_1
     end function Image_Charge_effect
@@ -520,24 +526,29 @@ module mod_global
     ! The cache is only valid as long as the particles do not move: the
     ! pair loops build it and consume it within one call.
     function Image_Charge_effect_idx(pos_1, idx_2)
+      implicit none
       double precision, dimension(1:3)             :: Image_Charge_effect_idx
       double precision, dimension(1:3), intent(in) :: pos_1
       integer, intent(in)                          :: idx_2 ! Index of the source particle
     end function Image_Charge_effect_idx
 
     subroutine Image_Charge_Prepare()
+      implicit none
     end subroutine Image_Charge_Prepare
 
    function E_zunit(pos)
+     implicit none
       double precision, dimension(1:3), intent(in) :: pos
       double precision, dimension(1:3)             :: E_zunit
    end function E_zunit
 
    function Get_Emission_Velocity()
+     implicit none
       double precision, dimension(1:3) :: Get_Emission_Velocity
     end function Get_Emission_Velocity
 
     function Get_Photo_Emission_Energy()
+      implicit none
       double precision                 :: Get_Photo_Emission_Energy
     end function Get_Photo_Emission_Energy
   end interface
@@ -610,7 +621,7 @@ contains
 ! PGI compiler does not have is isnan function
 #if defined(__PGI)
   logical function isnan(x)
-    use ieee_arithmetic
+    use, intrinsic :: ieee_arithmetic
     double precision, intent(in) :: x
 
     isnan = ieee_is_nan(x)

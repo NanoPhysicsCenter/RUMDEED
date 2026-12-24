@@ -22,6 +22,7 @@ module mod_cuba_integration
   ! integer(c_int) as well. In default builds c_int equals the default
   ! integer kind, so this changes nothing there.
   use, intrinsic :: iso_c_binding, only: c_int
+  use, intrinsic :: iso_fortran_env, only: int64
   implicit none
 
   private
@@ -194,7 +195,7 @@ contains
   ! compilers assume that there are no NaNs when they optimize comparisons.
   elemental logical function Is_Finite(x)
     double precision, intent(in) :: x
-    integer(kind=8), parameter   :: exponent_bits = 9218868437227405312_8 ! 0x7FF0000000000000
+    integer(kind=8), parameter   :: exponent_bits = 9218868437227405312_int64 ! 0x7FF0000000000000
 
     Is_Finite = iand(transfer(x, exponent_bits), exponent_bits) /= exponent_bits
   end function Is_Finite

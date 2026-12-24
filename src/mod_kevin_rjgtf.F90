@@ -35,7 +35,7 @@ contains
 ! See Chapter 2 page 10 in Kevins book Introduction to the Physics of Electron Emission.
 double precision function Get_Kevin_Jgtf(F, T, w_theta)
   double precision, intent(in) :: F, T, w_theta
-  double precision             :: Chem = 7.0d0 ! Chemical potential, it dosen't seem to matter what this number is!
+  double precision, parameter  :: Chem = 7.0d0 ! Chemical potential, it dosen't seem to matter what this number is!
   double precision             :: F_evnm
 
   F_evnm = abs(F) * 1.0d-9 ! Kevin wants the field in eV/nm see note above (Basically we convert to GV/m).
@@ -58,7 +58,8 @@ double precision function RNns(n,s)
 ! ( pi^2 - 12)/6 = -0.35506593
 !––––––––––––––––––––––––––––––––––––––––––––––––-
   implicit none
-  double precision :: n, s, sn, sd, x, y, z, sng
+  double precision, intent(in) :: n, s
+  double precision :: sn, sd, x, y, z, sng
 
   x = n**2
   y = 1.0/x
@@ -83,8 +84,8 @@ double precision function ThetaE(Phi,Chem,Field,E)
 ! Cubic in p = (E - mu)/phix
 !––––––––––––––––––––––––––––––––––––––––––––––––-
   implicit none
-  double precision :: Qmu, Bfmu, Bfmphi, p, Phi, Chem, &
-                    & Field, E, vy, ty, y, phix
+  double precision, intent(in) :: Phi, Chem, Field, E
+  double precision :: Qmu, Bfmu, Bfmphi, p, vy, ty, y, phix
 
   y = sqrt(4*Qo*Field)/Phi
   if (y > 1.0d0) then
@@ -109,8 +110,8 @@ double precision function BetaE(Phi,Chem,Field,E)
   ! Quadratic in p = (E - mu)/phix
   !––––––––––––––––––––––––––––––––––––––––––––––––-
   implicit none
-  double precision :: Qmu, Bfmu, Bfmphi, p, Phi, Chem, &
-        & Field, E, vy, ty, y, phix
+  double precision, intent(in) :: Phi, Chem, Field, E
+  double precision :: Qmu, Bfmu, Bfmphi, p, vy, ty, y, phix
 
   y = sqrt(4*Qo*Field)/Phi
   phix = Phi - sqrt(4*Qo*Field)
@@ -133,9 +134,9 @@ double precision function RJgtf(Phi,Chem,Fld,Tmp)
 !Output Units: Amps / cm ̂ 2
 !––––––––––––––––––––––––––––––––––––––––––––––––-
   implicit none
+  double precision, intent(in) :: Phi, Chem, Fld, Tmp
   double precision :: y, phix, vy, ty, Qmu, Bfmu, Bfmphi, Tmin, &
-                    & Tmax, Tmp, Em, s, rn, Phi, Chem, &
-                    & Fld, BetaT, &
+                    & Tmax, Em, s, rn, BetaT, &
                     & Ap, Bp, Cp, p
 
   ! Create terms needed for the evaluations

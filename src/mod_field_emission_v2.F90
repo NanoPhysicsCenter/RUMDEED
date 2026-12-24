@@ -184,7 +184,7 @@ contains
   ! This subroutine gets called from main when the emitters should emit the electrons
   subroutine Do_Field_Emission(step)
     integer, intent(in) :: step
-    integer             :: i, IFAIL
+    integer             :: i
     double precision    :: cur_time
 
     nrElecEmitAll = 0
@@ -211,7 +211,7 @@ contains
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
+    write (ud_emit, '(E14.6, *(tr8, i6))') cur_time, step, nrElecEmitAll, nrElec, &
                                                        & (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Field_Emission
 
@@ -223,7 +223,7 @@ contains
     integer                          :: N_round
 
     ! Emission variables
-    integer                          :: i, sec, nrElecEmit, IFAIL
+    integer                          :: i, sec, nrElecEmit
     logical                          :: added ! False if the system is full
     double precision                 :: rnd, D_f, F, Df_avg
     double precision, dimension(1:3) :: par_pos, par_vel
@@ -260,7 +260,7 @@ contains
 
     Df_avg = 0.0d0
 
-    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
+    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)') &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, Df_avg, a_rate, MH_std
 
     nrElecEmitAll = nrElecEmitAll + nrElecEmit
@@ -280,7 +280,7 @@ contains
 
     ! Emission variables
     double precision                 :: D_f, Df_avg, F, rnd
-    integer                          :: s, sec, IFAIL
+    integer                          :: s, sec
     integer                          :: nrElecEmit
     logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_pos, par_vel
@@ -401,7 +401,7 @@ contains
 
     if (N_sup > 0.0d0) df_avg = df_avg / N_sup ! There is no supply when the field is unfavorable
 
-    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
+    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)') &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, df_avg, a_rate, MH_std
 
     ! write (ud_field, "(i8, tr2, E16.8)", iostat=IFAIL) step, df_avg
@@ -420,7 +420,7 @@ contains
 
     ! Emission variables
     double precision                 :: D_f, Df_avg, F, rnd
-    integer                          :: s, sec, IFAIL
+    integer                          :: s, sec
     integer                          :: nrElecEmit
     logical                          :: added ! False if the system is full
     double precision, dimension(1:3) :: par_pos, par_vel
@@ -514,7 +514,7 @@ contains
 
     if (N_sup > 0.0d0) df_avg = df_avg / N_sup ! There is no supply when the field is unfavorable
 
-    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
+    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)') &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, df_avg, a_rate, MH_std
 
     nrElecEmitAll = nrElecEmitAll + nrElecEmit
@@ -671,7 +671,7 @@ end function Escape_Prob_log
     double precision, intent(out) :: N_sup ! Number of electrons
 
     integer, parameter               :: nvec = 256 ! Number of points given to the integrand per call
-    integer                          :: nregions, neval, fail, IFAIL
+    integer                          :: nregions, neval, fail
     double precision, dimension(1:1) :: integral, error, prob
 
     ! Initialize the average field to zero
@@ -685,7 +685,7 @@ end function Escape_Prob_log
     F_avg = F_avg / neval
 
     ! Write the output variables of the integration to a file
-    write(ud_integrand, '(i3, tr2, i8, tr2, i8, tr2, i4, tr2, ES12.4, tr2, ES12.4, tr2, ES12.4)', iostat=IFAIL) &
+    write(ud_integrand, '(i3, tr2, i8, tr2, i8, tr2, i4, tr2, ES12.4, tr2, ES12.4, tr2, ES12.4)') &
                          & emit, nregions, neval, fail, integral(1), error(1), prob(1)
   end subroutine Do_Surface_Integration_FE
 

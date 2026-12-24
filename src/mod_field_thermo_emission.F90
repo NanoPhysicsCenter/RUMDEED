@@ -101,7 +101,7 @@ subroutine Init_Field_Thermo_Emission()
   ! This subroutine gets called from main when the emitters should emit the electrons
   subroutine Do_Field_Thermo_Emission(step)
     integer, intent(in) :: step
-    integer             :: i, IFAIL
+    integer             :: i
     double precision    :: cur_time
 
     nrElecEmitAll = 0
@@ -128,7 +128,7 @@ subroutine Init_Field_Thermo_Emission()
     end do
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmitAll, nrElec, &
+    write (ud_emit, '(E14.6, *(tr8, i6))') cur_time, step, nrElecEmitAll, nrElec, &
                                                        & (nrEmitted_emitters(i), i = 1, nrEmit)
   end subroutine Do_Field_Thermo_Emission
 
@@ -141,7 +141,7 @@ subroutine Init_Field_Thermo_Emission()
     integer                          :: N_round, ndim
 
     ! Emission variables
-    integer                          :: i, sec, nrElecEmit, IFAIL
+    integer                          :: i, sec, nrElecEmit
     logical                          :: added ! False if the system is full
     double precision                 :: rnd, df_avg
     !double precision                 :: D_f, F
@@ -188,7 +188,7 @@ subroutine Init_Field_Thermo_Emission()
 
     Df_avg = 0.0d0 ! Not used here
 
-    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
+    write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)') &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, df_avg, a_rate, MH_std
 
     nrElecEmitAll = nrElecEmitAll + nrElecEmit

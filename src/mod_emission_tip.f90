@@ -142,7 +142,6 @@ contains
 
   subroutine Do_Emission_Tip(step)
     integer, intent(in) :: step
-    integer             :: IFAIL
 
     posInit = 0
     nrEmitted = 0
@@ -167,19 +166,19 @@ contains
 
     case default
       print *, 'RUMDEED: ERROR unknown emitter type!!'
-      error stop 1
       print *, emitters_type(1)
+      error stop 1
     end select
 
     cur_time = time_step * step / time_scale ! Scaled in units of time_scale
-    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrEmitted, nrElec
+    write (ud_emit, '(E14.6, *(tr8, i6))') cur_time, step, nrEmitted, nrElec
   end subroutine Do_Emission_Tip
 
 !----------------------------------------------------------------------------------------
 ! GTF emission
 subroutine Do_GTF_Emission_Tip(step)
   integer, intent(in)               :: step
-  integer                           :: nrElecEmit, N_round, ndim, i, IFAIL
+  integer                           :: nrElecEmit, N_round, ndim, i
   logical                           :: added ! False if the system is full
   double precision                  :: N_sup, xi, phi, F, D_f
   double precision, dimension(1:3)  :: par_pos, par_vel, surf_norm
@@ -212,7 +211,7 @@ subroutine Do_GTF_Emission_Tip(step)
   posInit = posInit + nrElecEmit
   nrEmitted = nrEmitted + nrElecEmit
 
-  write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)', iostat=IFAIL) &
+  write (ud_field, '(i8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8, tr2, E16.8)') &
                                       step, F_avg(1), F_avg(2), F_avg(3), N_sup, a_rate, MH_std
 end subroutine Do_GTF_Emission_Tip
 
@@ -420,7 +419,7 @@ end subroutine Do_Photo_Emission_Tip
     double precision, dimension(1:3) :: par_pos, surf_norm, par_vel
     !double precision, dimension(1)   :: rnd
     double precision, allocatable, dimension(:) :: rnd
-    integer                          :: i, j, s, IFAIL, nrElecEmit, n_r
+    integer                          :: i, j, s, nrElecEmit, n_r
     logical                          :: added ! False if the system is full
     double precision                 :: A_f, D_f, n_s, F_avg, n_add
     double precision                 :: len_phi, len_xi
@@ -482,7 +481,7 @@ end subroutine Do_Photo_Emission_Tip
 
     !print *, 'F_avg = ', F_avg
     F_avg = F_avg / (nr_phi*nr_xi)
-    write (ud_debug, '(i8, tr2, E16.8)', iostat=IFAIL) step, F_avg
+    write (ud_debug, '(i8, tr2, E16.8)') step, F_avg
 
     !n_s = n_s - res_s
     n_r = nint(n_s)
@@ -532,7 +531,7 @@ end subroutine Do_Photo_Emission_Tip
   subroutine Do_Simple_Field_Emission_tip(step)
     integer, intent(in) :: step
     integer             :: i, j, s
-    integer             :: nrElecEmit, ndim, n_addi, IFAIL
+    integer             :: nrElecEmit, ndim, n_addi
     logical             :: added ! False if the system is full
     integer             :: nr_phi, nr_xi
     double precision    :: len_phi, len_xi
@@ -627,7 +626,8 @@ end subroutine Do_Photo_Emission_Tip
     integer, intent(in)              :: ndim
     double precision, intent(out)    :: xi, phi, eta_f, df_cur
     double precision                 :: new_xi, new_phi, new_eta_f, df_new, rnd, alpha
-    double precision, dimension(1:3) :: std, new_pos, cur_pos, par_pos, field
+    double precision, dimension(1:3), intent(out) :: par_pos
+    double precision, dimension(1:3) :: std, new_pos, cur_pos, field
     integer                          :: i, count
 
     std(1) = max_xi*0.075d0/100.0d0 ! Standard deviation for the normal distribution is 0.075% of the emitter length.
@@ -733,17 +733,20 @@ end subroutine Do_Photo_Emission_Tip
     double precision                 :: xi_log ! Logarithmic xi value
     double precision                 :: new_xi, new_phi, new_eta_f, df_new, rnd, alpha
     double precision                 :: new_xi_log ! Logarithmic xi value
-    double precision                 :: sigma_xiphi = 1.0d0 ! Standard deviations for the normal distribution
-    double precision                 :: gamma = 0.01 ! Tuning parameter for the Robbins-Monro algorithm
-    double precision, dimension(1:3) :: std, new_pos, cur_pos, par_pos, field
-    integer                          :: count, max_tune = 1000
-    integer                          :: accepted = 0 ! Number of accepted jumps
-    integer                          :: rejected = 0 ! Number of rejected jumps
+    ! The tuning goes on from one call to the next
+    double precision, save           :: sigma_xiphi = 1.0d0 ! Standard deviations for the normal distribution
+    double precision, parameter      :: gamma = 0.01d0 ! Tuning parameter for the Robbins-Monro algorithm
+    double precision, dimension(1:3), intent(out) :: par_pos
+    double precision, dimension(1:3) :: std, new_pos, cur_pos, field
+    integer                          :: count
+    integer, parameter               :: max_tune = 1000
+    integer, save                    :: accepted = 0 ! Number of accepted jumps
+    integer, save                    :: rejected = 0 ! Number of rejected jumps
     double precision                 :: accepted_rate
-    logical                          :: done_tune = .false. ! Flag to indicate if we are tuning the parameters
-    integer                          :: iter_after_tuning = 0 ! Number of iterations after tuning is done
-    integer                          :: iter_before_tuning = 0 ! Number of iterations before tuning is done
-    integer                          :: total_iter = 0 ! Total number of iterations
+    logical, save                    :: done_tune = .false. ! Flag to indicate if we are tuning the parameters
+    integer, save                    :: iter_after_tuning = 0 ! Number of iterations after tuning is done
+    integer, save                    :: iter_before_tuning = 0 ! Number of iterations before tuning is done
+    integer, save                    :: total_iter = 0 ! Total number of iterations
 
     ! Find a starting position on the tip
     count = 0
@@ -876,15 +879,17 @@ end subroutine Do_Photo_Emission_Tip
       total_iter = total_iter + 1
     end do
 
+    par_pos = cur_pos
   end subroutine Metro_algo_tip_gtf_v2
 
   subroutine Metro_algo_tip_gtf(ndim, xi, phi, eta_f, df_cur, par_pos)
     integer, intent(in)              :: ndim
     double precision, intent(out)    :: xi, phi, eta_f, df_cur
     double precision                 :: new_xi, new_phi, new_eta_f, df_new, rnd, alpha
-    double precision, dimension(1:3) :: std, new_pos, cur_pos, par_pos, field
+    double precision, dimension(1:3), intent(out) :: par_pos
+    double precision, dimension(1:3) :: std, new_pos, cur_pos, field
     integer                          :: i, count
-    double precision                 :: gamma = 0.01 ! Tuning parameter for the Robbins-Monro algorithm
+    double precision, parameter      :: gamma = 0.01d0 ! Tuning parameter for the Robbins-Monro algorithm
 
 
     ! Try to keep the acceptance ratio around 50% by
@@ -1433,7 +1438,7 @@ end subroutine Do_Photo_Emission_Tip
     double precision                             :: old_val, new_val, alpha, eta_f
     integer                                      :: old_val_s, new_val_s
     double precision                             :: d_xi
-    integer                                      :: i, IFAIL = 0
+    integer                                      :: i
     integer                                      :: ud_metro
     double precision, dimension(1:3)             :: field
 
@@ -1947,7 +1952,6 @@ end function Elec_supply_tip
   ! returns the number of electrons allowed to be emitted in that time step
   double precision function Gauss_Emission(step)
     integer, intent(in)         :: step ! Current time step
-    integer                     :: IFAIL
     double precision, parameter :: sigma = 3000.0d0 ! Width / standard deviation
     double precision, parameter :: mu = 20000.0d0 ! Center
     double precision, parameter :: A = 1.0d0 ! Height
@@ -1955,7 +1959,7 @@ end function Elec_supply_tip
 
     Gauss_Emission = A * exp( -1.0d0*b*(step - mu)**2 )
 
-    write (ud_gauss, '(i6, tr2, E16.8)', iostat=IFAIL) step, Gauss_Emission
+    write (ud_gauss, '(i6, tr2, E16.8)') step, Gauss_Emission
   end function Gauss_Emission
 
   double precision function Photon_Emission(photon_energy, freq_var)

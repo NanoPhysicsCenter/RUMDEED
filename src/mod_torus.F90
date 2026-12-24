@@ -245,7 +245,7 @@ subroutine Create_KD_Tree()
     end if
 
     ! Close the file
-    close(unit=ud_meshdata, iostat=IFAIL, status='keep')
+    close(unit=ud_meshdata, status='keep')
 
     ! Create the kd-tree
     kd_tree => kdtree2_create(kd_mesh, sort=.false., rearrange=.true.)
@@ -319,7 +319,7 @@ subroutine Create_KD_Tree()
     end if
 
     ! Close the file
-    close(unit=ud_meshdata_1V, iostat=IFAIL, status='keep')
+    close(unit=ud_meshdata_1V, status='keep')
 
     ! Create the kd-tree
     kd_tree_1V => kdtree2_create(kd_mesh_1V, sort=.false., rearrange=.true.)
@@ -406,7 +406,7 @@ subroutine Create_KD_Tree()
     call Add_Range_Margin(image_min_z, image_max_z)
 
     ! Close the file
-    close(unit=ud_imagedata, iostat=IFAIL, status='keep')
+    close(unit=ud_imagedata, status='keep')
 
     ! Create the kd-tree
     kd_tree_image => kdtree2_create(kd_elec_pos, sort=.false., rearrange=.true.)
@@ -505,7 +505,7 @@ subroutine Calc_E_Along_Top(per)
   end do
 
   ! Close data file
-  close(unit=ud_cyl_around, iostat=IFAIL, status='keep')
+  close(unit=ud_cyl_around, status='keep')
 
   deallocate(data_cyl_around)
   deallocate(p_cyl_around)
@@ -586,7 +586,7 @@ subroutine Calc_E_Around_Top(per)
   end do
 
   ! Close data file
-  close(unit=ud_cyl_around, iostat=IFAIL, status='keep')
+  close(unit=ud_cyl_around, status='keep')
 
   deallocate(data_cyl_around)
   deallocate(p_cyl_around)
@@ -788,7 +788,7 @@ end function E_zunit_torus
 
 subroutine Do_Field_Emission_Torus_simple(step)
     integer, intent(in) :: step
-    integer             :: i, IFAIL, per
+    integer             :: i, per
     integer, parameter  :: emit = 1
 
     ! Integration
@@ -876,7 +876,7 @@ subroutine Do_Field_Emission_Torus_simple(step)
       !   cought_stop_signal = .true.
       ! end if
 
-    write (ud_emit, '(E14.6, *(tr8, i6))', iostat=IFAIL) cur_time, step, nrElecEmit, nrElec, &
+    write (ud_emit, '(E14.6, *(tr8, i6))') cur_time, step, nrElecEmit, nrElec, &
                                                        & (nrEmitted_emitters(i), i = 1, nrEmit)
 end subroutine Do_Field_Emission_Torus_simple
 
@@ -1219,7 +1219,7 @@ subroutine Metropolis_Hastings_Torus(ndim_in, F_out, F_norm_out, pos_xyz_out, n_
     double precision :: F_norm, F_norm_new, F_norm_cur
     double precision :: alpha, rnd
 
-    integer :: IFAIL, k
+    integer :: k
     integer :: accepted, rejected
 
     ! Initialize the counters here and NOT in their declarations: an
@@ -1710,7 +1710,7 @@ end function w_theta_pos_tip
 subroutine Do_Surface_Integration_simple(N_sup)
     double precision, intent(out) :: N_sup ! Number of electrons
 
-    integer                          :: nregions, neval, fail, IFAIL
+    integer                          :: nregions, neval, fail
     double precision, dimension(1:1) :: integral, error, prob
 
     ! Initialize the average field to zero
@@ -1721,7 +1721,7 @@ subroutine Do_Surface_Integration_simple(N_sup)
     N_sup = integral(1)
 
     ! Write the output variables of the integration to a file
-    write(ud_integrand, '(i8, tr2, i8, tr2, i4, tr2, ES12.4, tr2, ES12.4, tr2, ES12.4)', iostat=IFAIL) &
+    write(ud_integrand, '(i8, tr2, i8, tr2, i4, tr2, ES12.4, tr2, ES12.4, tr2, ES12.4)') &
                             & nregions, neval, fail, integral(1), error(1), prob(1)
 
     ! Finish calculating the average field
@@ -1753,7 +1753,6 @@ end subroutine Do_Surface_Integration_simple
     double precision                 :: jacobian ! Jacobian of the transformation from the hypercube to the surface
 
     ! Other variables
-    integer :: IFAIL
 
     ! Use toroidal coordinates for the corner surface (r, phi, theta)
     ! phi [0, pi]

@@ -15,6 +15,7 @@
 module mod_polarso
 
     ! Dependencies
+    use, intrinsic :: iso_fortran_env, only: int64
     use mod_global
     use mod_verlet
     use mod_pair
@@ -124,12 +125,12 @@ contains
           print '(a)', 'RUMDEED: ERROR reading the polarso file'
           print '(a, i0)', 'RUMDEED: iostat = ', IFAIL
           print '(a, a)', 'RUMDEED: ', trim(iomsg)
-          close(unit=ud_polarso, iostat=IFAIL, status='keep')
+          close(unit=ud_polarso, status='keep')
           error stop 1
         end if
 
         ! Close the 'polarso' file
-        close(unit=ud_polarso, iostat=IFAIL, status='keep')
+        close(unit=ud_polarso, status='keep')
 
         if (use_polarso .eqv. .true.) then
           ! Written so that a NaN is rejected as well
@@ -246,7 +247,7 @@ contains
         ! dfgmres_init sets ipar(15), the restart length, to min(150, n), so
         ! tmp can be sized to match before the init call (ipar(15) itself is
         ! undefined until dfgmres_init has run).
-        n_restart = min(150_8, nrGridActive)
+        n_restart = min(150_int64, nrGridActive)
         allocate(tmp((2*n_restart+1)*nrGridActive + n_restart*(n_restart+9)/2 + 1))
         call init_dfgmres()
         ipar(5) = max_iter
@@ -275,7 +276,7 @@ contains
                 case (1) ! Residual computation
                     ! print *, 'Polarso: dot product'
                     tmp(ipar(23):ipar(23)+nrGridActive-1) = sparse_dot(nrGridActive, nnz_values, nnz_ia, nnz_col_index, tmp(ipar(22):ipar(22)+nrGridActive-1))
-                    cycle
+                    cycle iterate
                 case (2) ! Stop condition
                     if (ipar(4) < ipar(5)) then
                         sol_b = sparse_dot(nrGridActive, nnz_values, nnz_ia, nnz_col_index, x)
@@ -288,7 +289,7 @@ contains
                         if (error <= 10.0d0**(-fgmres_tol)) then
                             exit iterate
                         else
-                            cycle
+                            cycle iterate
                         end if
                     else
                         exit iterate
@@ -302,7 +303,7 @@ contains
                         ! print *, 'Polarso: Reached minimum tolerance'
                         exit iterate
                     else
-                        cycle
+                        cycle iterate
                     end if
                 case default ! Error
                     print *, '  Polarso: dfgmres failed with error code ', rci_request
@@ -428,7 +429,7 @@ contains
                             nnz = nnz+2
                         case (1)
                             nnz = nnz+3
-                        case (2)
+                        case default ! 2, endpoint
                             nnz = nnz+3
                     end select
                 end do
@@ -486,7 +487,7 @@ contains
                             center = center + 1 ! make space for one to the left
                         case (1)
                             center = center ! do nothing
-                        case (2)
+                        case default ! 2, endpoint
                             center = center + 3 ! make space for three to the left
                     end select
                 end do
@@ -517,7 +518,7 @@ contains
                             nnz_col_index(next3) = gridPoints(move(i,3,axis))
 
                             next_center = next3 + 1
-                        case (2)
+                        case default ! 2, endpoint
                             prev1 = indices(axis,3)
                             prev2 = indices(axis,2)
                             prev3 = indices(axis,1)
@@ -713,7 +714,7 @@ contains
                         polarso_field(i,axis) = - central_difference(voltage,i,axis)
                     case (1) ! Startpoint
                         polarso_field(i,axis) = - forward_difference(voltage,i,axis)
-                    case (2) ! Endpoint
+                    case default ! 2, Endpoint
                         polarso_field(i,axis) = - backward_difference(voltage,i,axis)
                 end select
             end do
@@ -753,7 +754,7 @@ contains
                     indices(axis,2) = end
                     end = end + 1
                     indices(axis,3) = end
-                case (2)
+                case default ! 2, endpoint
                     start = start - 1
                     indices(axis,3) = start
                     start = start - 1
@@ -860,6 +861,8 @@ contains
                         nnz_values(center) = nnz_values(center) + 3.0d0
                         nnz_values(prev) = nnz_values(prev) - 4.0d0
                         nnz_values(prev_prev) = nnz_values(prev_prev) + 1.0d0
+                    case default ! Not at a boundary
+                        continue
                 end select
             end do
         else
@@ -898,7 +901,7 @@ contains
                 case (1) ! Startpoint
                     ! print *, '  Polarso: forward difference'
                     first_finite_difference_3d(axis) = forward_difference(f,i,axis)
-                case (2) ! Endpoint
+                case default ! 2, Endpoint
                     ! print *, '  Polarso: backward difference'
                     first_finite_difference_3d(axis) = backward_difference(f,i,axis)
             end select
@@ -1080,9 +1083,9 @@ contains
         real(kind=8), intent(in) :: x, y, z
         integer(kind=8) :: x_coord,y_coord,z_coord,disc_coord
 
-        x_coord = min(max(int((x-grid_lim(1,1)) / hx, kind=8), 0_8), Nx-2)
-        y_coord = min(max(int((y-grid_lim(2,1)) / hy, kind=8), 0_8), Ny-2)
-        z_coord = min(max(int((z-grid_lim(3,1)) / hz, kind=8), 0_8), Nz-2)
+        x_coord = min(max(int((x-grid_lim(1,1)) / hx, kind=8), 0_int64), Nx-2)
+        y_coord = min(max(int((y-grid_lim(2,1)) / hy, kind=8), 0_int64), Ny-2)
+        z_coord = min(max(int((z-grid_lim(3,1)) / hz, kind=8), 0_int64), Nz-2)
 
         disc_coord = x_coord + y_coord*Nx + z_coord*NxNy + 1
     end function disc_coord
@@ -1112,7 +1115,7 @@ contains
                 move = i + nr_steps
             case (2)
                 move = i + nr_steps*Nx
-            case (3)
+            case default ! 3, z
                 move = i + nr_steps*NxNy
         end select
     end function move
@@ -1316,14 +1319,14 @@ contains
                 ic_field = Calc_Field_at(cur_pos)
                 ! print *, 'Polarso: writing: x=',test_pos(1), ' y=',test_pos(2), ' z=',test_pos(3)
                 ! write(unit=ud_lp_voltage,iostat=IFAIL) i, j, voltage(k)
-                write(unit=ud_pl_field,iostat=IFAIL) i, j, pl_field(3)
-                write(unit=ud_ic_field,iostat=IFAIL) i, j, ic_field(3)
+                write(unit=ud_pl_field) i, j, pl_field(3)
+                write(unit=ud_ic_field) i, j, ic_field(3)
             end do
         end do
 
         ! close(unit=ud_lp_voltage, iostat=IFAIL, status='keep')
-        close(unit=ud_pl_field, iostat=IFAIL, status='keep')
-        close(unit=ud_ic_field, iostat=IFAIL, status='keep')
+        close(unit=ud_pl_field, status='keep')
+        close(unit=ud_ic_field, status='keep')
 
     end subroutine Write_Polarso_Data
 

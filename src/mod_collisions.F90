@@ -19,6 +19,8 @@ module mod_collisions
 
   implicit none
 
+  public
+
   double precision, dimension(:), contiguous, pointer                :: cross_tot_energy => null()
   double precision, dimension(:), contiguous, pointer                :: cross_tot_data => null()
   double precision, dimension(:), contiguous, pointer                :: cross_ion_energy => null()
@@ -37,7 +39,11 @@ contains
 
 subroutine Do_Electron_Atom_Collisions(step)
   integer, intent(in)               ::  step
-  integer                           ::  IFAIL, nrCollisions=0, nrRecombinations=0, nrIonizations=0
+  integer                           ::  nrCollisions, nrRecombinations, nrIonizations
+
+  nrCollisions = 0
+  nrRecombinations = 0
+  nrIonizations = 0
 
   if (step >= collision_delay) then
     ! Enforce the ion lifetime for every collision mode that can create ions
@@ -65,6 +71,9 @@ subroutine Do_Electron_Atom_Collisions(step)
         call Do_Discrete_Ionization_tts(step, nrIonizations)
         call Do_Discrete_Recombination_tts(step, nrRecombinations)
         nrCollisions = nrIonizations + nrRecombinations
+      case default
+        ! Collisions are off. Other values are rejected when the input is read
+        continue
     end select
   else
     call Update_Collision_Data_All_ots()
@@ -83,11 +92,14 @@ subroutine Do_Electron_Atom_Collisions(step)
         call Do_Discrete_Ionization_ots(step, nrIonizations)
         call Do_Discrete_Recombination_ots(step, nrRecombinations)
         nrCollisions = nrIonizations + nrRecombinations
+      case default
+        ! Collisions are off. Other values are rejected when the input is read
+        continue
     end select
   end if
   end if
 
-  write(ud_coll, '(i6,tr2,i6,tr2,i6,tr2,i6)', iostat=IFAIL) &
+  write(ud_coll, '(i6,tr2,i6,tr2,i6,tr2,i6)') &
           step, nrCollisions, nrIonizations, nrRecombinations
 end subroutine Do_Electron_Atom_Collisions
 
@@ -2047,7 +2059,7 @@ subroutine Read_Cross_Section()
   end do
 
   ! Close the file
-  close(unit=ud_cross, iostat=IFAIL, status='keep')
+  close(unit=ud_cross, status='keep')
 
   cross_tot_energy => N2_tot_cross(:, 1)
   cross_tot_data => N2_tot_cross(:, 2)
@@ -2100,7 +2112,7 @@ subroutine Read_Cross_Section()
   end do
 
   ! Close the file
-  close(unit=ud_cross, iostat=IFAIL, status='keep')
+  close(unit=ud_cross, status='keep')
 
   cross_ion_energy => N2_ion_cross(:, 1)
   cross_ion_data => N2_ion_cross(:, 2)

@@ -8,6 +8,8 @@ module mod_work_function
   use mod_global
 
   implicit none
+
+  public
   integer                                                 :: y_num, x_num, WORK_TYPE
 
   ! Checkerboard
@@ -42,6 +44,7 @@ module mod_work_function
 
   interface
     double precision function Work_fun(pos, emit, sec)
+      implicit none
       double precision, dimension(1:3), intent(in) :: pos
       integer, intent(in)                          :: emit
       integer, intent(out), optional               :: sec
