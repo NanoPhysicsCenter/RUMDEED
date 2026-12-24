@@ -141,6 +141,13 @@ class PhotoAnalysis(unittest.TestCase):
             process = subprocess.run([sys.executable, path.join(root, 'scripts', 'photo', 'PE_Main_script.py'),
                                       path.join(tmp, 'runs'), output], capture_output=True, text=True)
             self.assertEqual(process.returncode, 0, process.stderr)
+
+            # statistical_set.py must be able to read the file
+            summary = path.join(tmp, 'summary.csv')
+            process = subprocess.run([sys.executable, path.join(root, 'scripts', 'photo', 'statistical_set.py'),
+                                      output, summary], capture_output=True, text=True)
+            self.assertEqual(process.returncode, 0, process.stderr)
+            self.assertEqual(pd.read_csv(summary)[['Gap', 'Time_step']].values.tolist(), [[1000.0, 1.0E-4]])
             return pd.read_csv(output).iloc[0]
 
     def test_example_format(self):
@@ -173,6 +180,59 @@ class PhotoAnalysis(unittest.TestCase):
         row = self.analyze(*files, absorbed=False)
         self.assertEqual(row['Total_charge'], 0.0)
         self.assertTrue(np.isnan(row['Outpulse_start']) and np.isnan(row['Outpulse_end']))
+
+
+# Run statistical_set.py on a made up dataset
+class PhotoStatistics(unittest.TestCase):
+    def summarize(self, runs):
+        columns = ['Voltage', 'Box_dim', 'Time_step', 'Emitter_dim', 'Emitter_type', 'Pulse_width', 'Total_charge']
+        data = pd.DataFrame(runs, columns=columns)
+        data['Amplitude'] = 5.0
+        data['Max_ramo'] = 1.0E-6
+        for name in ('Brightness', 'Emittance_x', 'Emittance_y', 'Pulse_ratio'):
+            data[name] = 1.0
+        with tempfile.TemporaryDirectory() as tmp:
+            data.to_csv(path.join(tmp, 'main.csv'))
+            process = subprocess.run([sys.executable, path.join(root, 'scripts', 'photo', 'statistical_set.py'),
+                                      path.join(tmp, 'main.csv'), path.join(tmp, 'out.csv')],
+                                     capture_output=True, text=True)
+            self.assertEqual(process.returncode, 0, process.stderr)
+            return pd.read_csv(path.join(tmp, 'out.csv'))
+
+    def check(self, row, gap, time_step, area):
+        speed = np.sqrt(Vacuum.e*100.0/(2.0*Vacuum.m_e))
+        self.assertAlmostEqual(row['norm_tp']/(speed*16*50*time_step/gap), 1.0)
+        self.assertAlmostEqual(row['norm_Q']/(1.0E-16*gap/(Vacuum.epsilon_0*area*100.0)), 1.0)
+        # The Child-Langmuir current is 8/9 in the units of norm_I
+        J_CL = 4.0/9.0*Vacuum.epsilon_0*np.sqrt(2.0*Vacuum.e/Vacuum.m_e)*100.0**1.5/gap**2
+        self.assertAlmostEqual(row['norm_I']/(8.0/9.0*1.0E-6/(J_CL*area)), 1.0)
+
+    def test_run_values(self):
+        circle, square = '[[250.0, 250.0, 0.0]]', '[[500.0, 500.0, 0.0]]'
+        ring, two = '[[250.0, 250.0, 50.0]]', '[[100.0, 200.0, 0.0], [50.0, 50.0, 0.0]]'
+        box = '[0.0, 0.0, {}]'.format
+        out = self.summarize([
+            [100.0, box(2500.0),  2.5E-4,  square, '[2]',    50.0, 1.0E-16],
+            [100.0, box(10000.0), 0.25E-4, square, '[2]',    50.0, 0.5E-16],
+            [100.0, box(10000.0), 0.25E-4, square, '[2]',    50.0, 1.5E-16],
+            [100.0, box(2500.0),  2.5E-4,  circle, '[1]',    50.0, 1.0E-16],
+            [100.0, box(2500.0),  2.5E-4,  ring,   '[4]',    50.0, 1.0E-16],
+            [100.0, box(2500.0),  2.5E-4,  two,    '[2, 1]', 50.0, 1.0E-16]])
+        self.assertEqual(len(out), 5) # Only the two runs with equal parameters are averaged
+        for emitter, gap, time_step, area in ((square, 2500.0, 2.5E-4, 500.0**2), (square, 10000.0, 0.25E-4, 500.0**2),
+                                              (circle, 2500.0, 2.5E-4, np.pi*250.0**2),
+                                              (ring, 2500.0, 2.5E-4, np.pi*(250.0**2 - 200.0**2)),
+                                              (two, 2500.0, 2.5E-4, 100.0*200.0 + np.pi*50.0**2)):
+            rows = out[out['Emitter'].str.contains(emitter, regex=False) & (out['Gap'] == gap)]
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows.iloc[0]['Time_step'], time_step)
+            self.check(rows.iloc[0], gap*1.0E-9, time_step*1.0E-12, area*1.0E-18)
+
+    # No area for spots and no pulse width, the averages must still be there
+    def test_missing_values(self):
+        out = self.summarize([[100.0, '[0.0, 0.0, 1000.0]', 1.0E-4, '[[500.0, 500.0, 0.0]]', '[3]', np.nan, 2.0E-16]])
+        self.assertEqual(out['Q_mean'].tolist(), [2.0E-16])
+        self.assertTrue(out[['norm_tp', 'norm_Q', 'norm_I']].isna().all(axis=None))
 
 
 # Run Serial_run_script.py with a stand-in for RUMDEED.out that does nothing
