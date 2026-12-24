@@ -45,7 +45,7 @@ def Write_Input(in_volt):
     nml = f90nml.Namelist({'input': {'v_s': in_volt}})
     nml['input']['box_dim']             = [0.0, 0.0, 10000.0]    # Box dimentions in nano meters
     nml['input']['time_step']           = 0.25E-4                # Time of each step in pico seconds
-    nml['input']['steps']               = 20000                  # Number of steps
+    nml['input']['steps']               = 40000                  # Number of steps, the pulse is centered on step mu below
     nml['input']['emission_mode']       = 1                      # 1 = Photo, 10 = Field emission (see Examples/README.md)
     nml['input']['NrEmit']              = 1                      # If more then 1, remember to add them below
     nml['input']['image_charge']        = True                   # Turn image charge calculations on/off

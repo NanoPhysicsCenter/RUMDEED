@@ -12,6 +12,7 @@ import tempfile
 import unittest
 import warnings
 
+import f90nml
 import numpy as np
 import pandas as pd
 
@@ -157,6 +158,8 @@ class PhotoAnalysis(unittest.TestCase):
         self.assertEqual((row['WF_Row'], row['WF_Column']), (2, 1))
         self.assertEqual((row['WF_Emitter'], row['WF_Blocker']), (4.7, 6.7))
         self.assertEqual((row['Pulse_center'], row['Pulse_width'], row['Amplitude']), (200, 50, 5))
+        # Absorption from step 2 to step 3, and a laser pulse of 16 widths
+        self.assertAlmostEqual(row['Pulse_ratio'], 1.0/(16*50))
 
     def test_old_density_file(self):
         files = ('1\n1 1\n2.50\n', '2 2 2\n4.7 0.02\n10000 1000 5\n')
@@ -187,6 +190,10 @@ class PhotoSeries(unittest.TestCase):
             for run in runs:
                 laser = rumdeed_io.read_laser(path.join(tmp, run, 'laser'))
                 self.assertEqual(laser['gauss_mode'], 1)
+                # The run covers the whole pulse, 8 widths on each side of the center
+                steps = f90nml.read(path.join(tmp, run, 'input'))['input']['steps']
+                self.assertGreaterEqual(laser['center'], 8*laser['width'])
+                self.assertGreaterEqual(steps - laser['center'], 8*laser['width'])
                 self.assertIn('{}Sigma_{}Amp'.format(laser['width'], laser['amplitude']), run)
 
 
