@@ -59,6 +59,19 @@ fortitude check --fix src/mod_foo.F90             # safe auto-fixes (formatting,
 - Suppress a single finding with an `! allow(<rule-name>)` comment, not by editing `fortitude.toml`. Change the config only for a project-wide style decision.
 - CI (`.github/workflows/lint.yml`) runs fortitude 0.9.2 on `src/` and fails on any violation.
 
+## Changes to the physics
+
+Be careful with changes that affect the physics: emission, fields, image charge, collisions, integration, units and constants, and the analysis scripts.
+
+- Check the math before changing the code: derive the formula again or compare it with its source, and check units, signs and limiting cases. Use Wolfram Alpha or another Wolfram tool for this if one is available.
+- Check the result against a known answer (an analytic value or limit), and add it as a test in `src/mod_tests.F90` where possible.
+- Run the examples in `Examples/` that the change affects, before and after it, and compare the results. Shorten slow ones, but make sure that they still reach the physics that changed. Emission is random, so compare averages.
+- Tell the user which results change, by how much, and which old runs are affected. Ask first if the physical model itself would change.
+
+## Documentation
+
+Check for every change if the manual in `docs/source/` still fits: input variables and their defaults (`run.rst`), output formats (`output.rst`), the physics and the formulas (`code.rst`) and the build (`build.rst`). Suggest updates to the user if something is missing or out of date, also when it was so before the change. The same goes for `Examples/README.md` and this file.
+
 ## Running
 
 The program reads the `input` namelist (`namelist /input/` in `src/mod_global.F90` lists every variable) from the current directory and writes to `out/`. `Examples/*/` hold ready-to-run inputs plus the auxiliary files each mode reads (`work`, `laser`, cross-section and mesh data); see `Examples/README.md`. Run e.g. `cd Examples/Planar-FE/2.0eV && ../../../build/RUMDEED.out`.
