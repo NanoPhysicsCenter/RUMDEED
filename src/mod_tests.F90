@@ -316,6 +316,7 @@ contains
     print *, ''
     call Test_Tip_Acceleration()
     call Test_Tip_Image_Charge()
+    call Test_Tip_Anode()
 
     ! The two whole-system tests run last: they replace the emission,
     ! boundary and field pointers with the production ones for their
@@ -1137,6 +1138,68 @@ contains
 
     print '(a)', 'Tip image charge test finished'
   end subroutine Test_Tip_Image_Charge
+
+  !-----------------------------------------------------------------------------
+  ! The anode of the hyperboloid tip is the plane eta = 0 at z = d_tip + h_tip.
+  ! Particles must be absorbed there, whatever BOX_DIM(3) is: with it below and
+  ! above the anode. The field must also give the whole voltage between the apex
+  ! and that plane, so that an absorbed electron has gained the energy q_0*V_s.
+  subroutine Test_Tip_Anode()
+    use mod_emission_tip, only: Init_Emission_Tip
+    use mod_hyperboloid_tip, only: eta_coor
+
+    double precision, parameter                 :: V_test = 1.0d3
+    double precision, parameter                 :: z_anode = 1500.0d0*length_scale
+    double precision, parameter                 :: h_test = 500.0d0*length_scale
+    double precision, dimension(1:2), parameter :: box_z = (/ 1000.0d0, 2000.0d0 /)*length_scale
+    ! On the axis and off it: between BOX_DIM(3) and the anode, 1 nm below the
+    ! anode and 1 nm above it
+    double precision, dimension(1:3, 1:6), parameter :: R = reshape( &
+      & (/ 0.0d0, 0.0d0, 1200.0d0,   0.0d0, 0.0d0, 1499.0d0,   0.0d0, 0.0d0, 1501.0d0, &
+      &  300.0d0, 0.0d0, 1200.0d0, 300.0d0, 400.0d0, 1499.0d0, 300.0d0, 400.0d0, 1501.0d0 /), (/ 3, 6 /))*length_scale
+    logical, dimension(1:6), parameter          :: keep = (/ .true., .true., .false., .true., .true., .false. /)
+    integer, parameter                          :: n_int = 20000 ! Points in the integral of the field
+    double precision, dimension(1:3)            :: pos, field
+    double precision                            :: voltage, dz
+    integer                                     :: i, k
+    character(len=64)                           :: label
+
+    print '(a)', 'Starting tip anode test'
+
+    do k = 1, size(box_z)
+      call Setup_Test_System(box_z(k), 0.25d-3*time_scale, 100, V_test, .true., 0)
+      emitters_dim(1:3, 1) = (/ 1000.0d0, 250.0d0, 500.0d0 /)*length_scale
+      emitters_pos(1:3, 1) = 0.0d0
+      call Init_Emission_Tip()
+
+      do i = 1, size(keep)
+        call Add_Particle(R(:, i), (/ 0.0d0, 0.0d0, 0.0d0 /), species_elec, 1, 1, -1)
+      end do
+      do i = 1, size(keep)
+        call ptr_Check_Boundary(i)
+        write(label, '(a, i0, a, i0)') 'Tip anode: absorbed only above the anode, box ', k, ', particle ', i
+        call Assert_True((particles_mask(i) .eqv. keep(i)), trim(label))
+      end do
+      call Assert_True((nrElec_remove_top == count(.not. keep)), 'Tip anode: counted as absorbed at the anode')
+      call Assert_True((nrElec_remove_bot == 0), 'Tip anode: nothing absorbed at the tip')
+      call Remove_Particles(1)
+    end do
+
+    call Assert_True((abs(eta_coor(300.0d0*length_scale, 400.0d0*length_scale, z_anode)) < 1.0d-12), &
+                   & 'Tip anode: the anode is the plane eta = 0')
+
+    ! Midpoint rule along the axis, from the apex to the anode
+    dz = (z_anode - h_test)/n_int
+    voltage = 0.0d0
+    do i = 1, n_int
+      pos = (/ 0.0d0, 0.0d0, h_test + (i - 0.5d0)*dz /)
+      field = ptr_field_E(pos)
+      voltage = voltage - field(3)*dz
+    end do
+    call Assert_Close(voltage, V_test, 'Tip anode: voltage between the apex and the anode')
+
+    print '(a)', 'Tip anode test finished'
+  end subroutine Test_Tip_Anode
 
 
   !-----------------------------------------------------------------------------

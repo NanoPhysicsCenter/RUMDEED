@@ -401,6 +401,7 @@ These determine the coordinate parameters through
     a = \sqrt{\frac{d^2R^2}{h^2 + 2dh} + d^2}\, ,
 
 which keep the shape of the tip constant for all values of :math:`d`.
+In the code the base of the tip is at :math:`z = 0`, so the anode, where electrons are absorbed, is at :math:`z = d + h`.
 The radius of curvature of the surface is
 
 .. math::
