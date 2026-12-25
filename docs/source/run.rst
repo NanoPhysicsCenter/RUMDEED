@@ -143,6 +143,10 @@ COLLISION_MODE
     3: Discrete ionization.
 
     4: Discrete ionization and discrete recombination.
+
+    In modes 1 and 2 the gas fills the whole gap. In modes 3 and 4 it fills a cylinder with radius EMITTERS_DIM(1, 1),
+    centered on the emitter.
+
 COLLISION_DELAY
     The time step at which collisions become active. The default is 0.
 ION_ATOM_RATIO
