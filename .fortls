@@ -1,0 +1,5 @@
+{
+  "source_dirs": ["src", "src/kdtree2"],
+  "incremental_sync": true,
+  "disable_autoupdate": true
+}

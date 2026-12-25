@@ -59,6 +59,15 @@ fortitude check --fix src/mod_foo.F90             # safe auto-fixes (formatting,
 - Suppress a single finding with an `! allow(<rule-name>)` comment, not by editing `fortitude.toml`. Change the config only for a project-wide style decision.
 - CI (`.github/workflows/lint.yml`) runs fortitude 0.9.2 on `src/` and fails on any violation.
 
+## Code lookup
+
+If the `LSP` tool is available for Fortran (it needs [fortls](https://fortls.fortran-lang.org) and a Claude Code plugin that starts it), use it to find definitions and all references of a symbol, e.g. before changing or renaming it. It also resolves the procedure pointers to their declarations in `mod_global`.
+
+- Use grep as well for comments, `!$OMP`/`!$acc` lines and the `acc_*.inc` files, which fortls does not cover.
+- fortls has no call hierarchy (`incomingCalls`, `outgoingCalls`); use `findReferences`.
+- `.fortls` limits fortls to `src/`. Without it, lookups end up in the old source copies under `Data/`.
+- fortls does not replace the compiler or fortitude for finding errors.
+
 ## Changes to the physics
 
 Be careful with changes that affect the physics: emission, fields, image charge, collisions, integration, units and constants, and the analysis scripts.
