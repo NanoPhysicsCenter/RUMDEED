@@ -156,16 +156,17 @@ Continuous ionization
 ~~~~~~~~~~~~~~~~~~~~~~~
 *Model by Kristinn Torfason* (``Do_Continuous_Ionization_ots`` / ``_tts``).
 
-In the continuous model the gas is not represented by explicit particles; each electron instead
+In the continuous model the gas is not represented by explicit particles and fills the whole gap, also
+outside the emitters; each electron instead
 samples a collision probability from the local mean free path. An electron that moved a distance
 :math:`d = |\mathbf{x}(t) - \mathbf{x}(t-\Delta t)|` in the last step, and whose energy exceeds the
 binding energy :math:`E > E_\text{bind}`, has mean free path and collision probability
 
 .. math::
     \lambda = \frac{1}{n_d\, \sigma_\text{tot}(E)}\, , \qquad
-    P_\text{coll} = \frac{d}{\lambda}\, ,
+    P_\text{coll} = 1 - e^{-d/\lambda}\, ,
 
-valid while :math:`d \ll \lambda`. A uniform random number decides whether a collision occurs. If it
+which is :math:`d/\lambda` for :math:`d \ll \lambda`. A uniform random number decides whether a collision occurs. If it
 does, the collision is ionizing with the conditional probability
 
 .. math::

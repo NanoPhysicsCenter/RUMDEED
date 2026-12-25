@@ -3060,7 +3060,8 @@ contains
       collision_mode = merge(4, 2, (k == 3) .or. (k == 4))
 
       ! The atom or ion takes the first place in the arrays, the electron the second
-      pos_elec = (/ 10.0d0, 0.0d0, 500.0d0 /)*length_scale
+      ! Far outside the emitter, the gas in modes 1 and 2 is everywhere
+      pos_elec = (/ 1.0d3, 0.0d0, 500.0d0 /)*length_scale
       pos_other = pos_elec + (/ 1.0d0, 0.0d0, 0.0d0 /)*length_scale
       vel = 0.0d0
       if (k >= 5) then
