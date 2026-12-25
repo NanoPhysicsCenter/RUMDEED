@@ -1629,7 +1629,7 @@ end subroutine Do_Photo_Emission_Tip
     ! Check if the particle should be removed from the system
     if (z < 0.0d0) then
         call Mark_Particles_Remove(i, remove_bot)
-    else if (z > box_dim(3)) then
+    else if (z > d) then ! The anode is at d = d_tip + h_tip, not at box_dim(3)
         call Mark_Particles_Remove(i, remove_top)
     end if
 

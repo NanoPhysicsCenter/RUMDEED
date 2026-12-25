@@ -1,6 +1,6 @@
 &INPUT
   V_S = 1.00d3,                      ! Voltage over the gap in volts
-  BOX_DIM = 0.0d0, 0.0d0, 1000.0d0,  ! N/A for tip
+  BOX_DIM = 0.0d0, 0.0d0, 1000.0d0,  ! N/A for tip, the gap is d_tip + h_tip
   TIME_STEP = 0.25d-4,               ! Size of the time step in pico-seconds
   STEPS = 50000,                     ! Number of time steps to do in the simulation
   EMISSION_MODE = 3,                 ! 3 = Emission from a hyperboloid tip

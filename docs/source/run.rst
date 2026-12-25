@@ -24,6 +24,8 @@ V_S
     A number in units of Volts [V] that specifies the voltage from the source. It must not be zero for the hyperboloid tip.
 BOX_DIM(1:3)
     Dimensions of the simulation box given as three numbers in nanometers [nm]. Should specify x, y and z. For now only the z value is used.
+    For the hyperboloid tip the gap is set by EMITTERS_DIM instead: the anode is at the distance from the peak of the tip to the anode plus the height of the tip.
+    The z value must still be positive.
 TIME_STEP
     The size of the time step Δt in the simulation given in picoseconds [ps].
 STEPS
